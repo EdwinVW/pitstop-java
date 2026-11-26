@@ -441,8 +441,8 @@ For services whose .NET version uses Dapper and creates its database in code (No
 References: `notification-service/.../notificationchannels/SmtpEmailNotifier.java` (plain text) and `invoice-service/.../communicationchannels/SmtpEmailCommunicator.java` (HTML with an inline image).
 
 - Dependency: `spring-boot-starter-mail` (Jakarta Mail + Spring's `JavaMailSenderImpl`).
-- Build the `JavaMailSenderImpl` in the notifier's constructor from the service's own `pitstop.email.{host,port,user,pwd}` settings (≈ the .NET `Email` section, bound to a record with `@ConfigurationProperties("pitstop.email")`). Do **not** set `spring.mail.host`: then Boot's mail auto-configuration stays off, and the notifier can reproduce quirk Q1 the way .NET does (receive the configured credentials, ignore them, use the literals `_username`/`_password`).
-- `mail.smtp.auth=false` is faithful: .NET's `SmtpClient` only authenticates when the server advertises `AUTH`, and MailDev 1.1.0 does not. `mail.smtp.starttls.enable=false` matches `SmtpClient.EnableSsl=false`.
+- Build the `JavaMailSenderImpl` in the notifier's constructor from the service's own `pitstop.email.{host,port,user,pwd}` settings (≈ the .NET `Email` section, bound to a record with `@ConfigurationProperties("pitstop.email")`). Do **not** set `spring.mail.host`: then Boot's mail auto-configuration stays off, and the notifier is in full control of its client. Quirk Q1 (.NET ignores the configured credentials and uses the literals `_username`/`_password`) is fixed in Java: set the configured user name and password, and `mail.smtp.auth=true`, only when a user name is configured.
+- `mail.smtp.auth=true` is safe against MailDev: like .NET's `SmtpClient`, Jakarta Mail only authenticates when the server advertises `AUTH`, and MailDev 1.1.0 does not, so the mail goes out unauthenticated. `mail.smtp.starttls.enable=false` matches `SmtpClient.EnableSsl=false`.
 - **Plain text** (NotificationService): `SimpleMailMessage` (`setFrom/setTo/setSubject/setText`), so `text/plain` (charset `us-ascii` for ASCII bodies, as .NET).
 - **HTML + inline image** (InvoiceService): build the message with the **plain Jakarta Mail API** (`MimeMessage`, `MimeMultipart("mixed")`, `MimeBodyPart`), not with Spring's `MimeMessageHelper`, to get System.Net.Mail's structure (verified against the .NET output):
   ```
@@ -699,7 +699,7 @@ springdoc:
   swagger-ui:
     path: /swagger                        # redirects to /swagger-ui/index.html
     urls:
-      - name: CustomerManagement API - v1 # = SwaggerEndpoint(url, name) in .NET (Phase 4 keeps this label: Q10)
+      - name: VehicleManagement API - v1  # = SwaggerEndpoint(url, name) in .NET (.NET says "CustomerManagement API - v1": Q10, fixed in Java)
         url: /swagger/v1/swagger.json
 pitstop:
   rabbitmq-publisher:
@@ -765,7 +765,7 @@ Then build the image (`docker build -t pitstop-java/<service>:1.0 .`), run it on
 Tips:
 
 - zsh does not word-split variables: `R='-u user:pw'; curl $R ...` sends one broken argument and gets a 401 from the RabbitMQ management API. Write the `-u` literally or use an array (`A=(-u user:pw); curl "${A[@]}"`).
-- The Swagger UI configuration (incl. the UI label, Q10) is at `/swagger/v1/swagger.json/swagger-config`; `/swagger-ui/swagger-config` is a 404 with our `api-docs.path`.
+- The Swagger UI configuration (incl. the UI label) is at `/swagger/v1/swagger.json/swagger-config`; `/swagger-ui/swagger-config` is a 404 with our `api-docs.path`.
 - **.NET ground truth without the .NET stack:** a throwaway file-based ASP.NET Core app with the original controller logic, run with `dotnet run app.cs`. Use `#:sdk Microsoft.NET.Sdk.Web`, `#:package Microsoft.AspNetCore.Mvc.NewtonsoftJson@10.0.0` and **`#:property PublishAot=false`**: without that property, file-based apps turn on the AOT feature switches, and every MVC request fails with `NotSupportedException: IsConvertibleType is not initialized...`. Run it with `ASPNETCORE_ENVIRONMENT=Production` to see the Production error bodies.
 
 ## Event-sourcing recipe
@@ -865,7 +865,7 @@ Rules of thumb:
 2. **The event is the state change.** Never change fields in a command method; only `handle` changes state.
 3. **The sealed interface is the event-type registry.** `WorkshopPlanningEvent.class.getPermittedSubclasses()` is the complete, compiler-checked list of types the event store must be able to deserialize.
 4. **Events and commands are records** with the convenience constructor that fills `messageType` (see the [message catalog](../contracts/message-catalog.md)). Don't add `getX()`/`isX()` methods to them: Jackson would serialize those as extra properties. (The same goes for domain records such as `Timeslot.isWithinOneDay()`: domain objects are mapped to DTOs before they are serialized.)
-5. **Keep the messages and the quirks.** Exception messages are copied verbatim (tests compare them), including the Q2 message that misses "not" and the Q35 message that says "more than 3".
+5. **Keep the messages and the quirks.** Exception messages are copied verbatim (tests compare them), including the Q35 message that says "more than 3". (The Q2 message that missed "not" has since been fixed in Java, see the [quirks backlog](quirks-backlog.md#q2-finishing-an-unknown-job-returns-500).)
 
 ### E3. Porting the domain tests
 
@@ -899,7 +899,7 @@ for (WorkshopPlanningEvent e : events) messagePublisher.publishMessage(e.message
 - **`EventData` JSON:** the event records round-trip through `MessageSerializer` (proven by `MessageContractTests` against the samples). Indented output: `MessageSerializer.jsonMapper().writerWithDefaultPrettyPrinter().writeValueAsString(e)`. The stored JSON is camelCase (the .NET store is PascalCase; no interop, [ADR-0012](adr/0012-idiomatic-java-wire-format.md)).
 - **Database creation:** the event store creates its database and tables in code with `Retry.run(10, 10s)`, like the [W10](#w10-workers-with-jdbcclient-repositories) repositories.
 - **Events are never cleared** by the .NET handlers (`clearEvents()` exists but is unused); a planning is loaded per request, so this does not matter.
-- **Exceptions the controllers see (6c):** `BusinessRuleViolationException` (plan → 409 `{errorMessage}`; finish → unmapped 500, Q2), `MaintenanceJobNotFoundException` (unmapped 500, Q2), `InvalidValueException` (start ≥ end, or an invalid license number → unmapped 500, as in .NET), plus 6b's `ConcurrencyException` (→ 500).
+- **Exceptions the controllers see (6c):** `BusinessRuleViolationException` (plan and finish → 409 `{errorMessage}`; finish was an unmapped 500 until Q2 was fixed in Java), `MaintenanceJobNotFoundException` (→ 404, empty body; also Q2), `InvalidValueException` (start ≥ end, or an invalid license number → unmapped 500, as in .NET), plus 6b's `ConcurrencyException` (→ 500).
 - **DTO mapping (6c):** `WorkshopPlanningDto.createFrom(WorkshopPlanning)` etc. Getters: `MaintenanceJob.getPlannedTimeslot().startTime()/endTime()`, `getActualTimeslot()` (null until finished), `getVehicle().getId().value()`, `getCustomer().getId()`, `getStatus()`. Q4: don't copy `Vehicle.getOwnerId()` into `VehicleDto`. `WorkshopPlanningDto.date` = `planning.getId().toLocalDate().atStartOfDay()` to keep the .NET `DateTime` shape.
 - **Controller route parameter (6c):** the planning date is bound as a `String` and parsed by the controller, to mirror .NET's model binding (see [E11](#e11-controllers-mirroring-the-net-model-binding)). The finish action binds `jobId` but uses the body's `jobId` (Q23). The plan action's `Location` header contains a type name (Q38).
 - **Command-handler tests (6b):** the 8 builders exist in `nl.pitstop.workshopmanagementapi.testdatabuilders`; put the handler tests in `nl.pitstop.workshopmanagementapi.commandhandlertests` (mirrors `CommandHandlerTests`). They need Mockito, so add the Mockito agent setup ([conventions: testing](conventions.md#13-testing)). See [E10](#e10-command-handlers).
@@ -996,7 +996,7 @@ Routes `/api/workshopplanning` and `/api/refdata` (lowercase, Q18). What the .NE
 | Plan, business rule | 409 `{"errorMessage": "..."}` | `ResponseEntity.status(CONFLICT).body(new BusinessRuleViolation(ex.getMessage()))` |
 | Plan/finish, `ConcurrencyException` | `Log.Error("Unable to save changes. Try again, and if the problem persists see your system administrator.")` + empty 500 (the `ModelState` error is never sent) | The same |
 | Finish OK / no planning | 200 empty / 404 | `ok().build()` / `notFound().build()` |
-| Finish unknown or already finished job | Unhandled → 500 (Q2) | Not caught → 500 (Boot's JSON error body) |
+| Finish unknown or already finished job | Unhandled → 500 (Q2) | 404 (empty) / 409 `{errorMessage}`: Q2 fixed in Java |
 | `GET` actions | `catch (Exception ex) { Log.Error(ex.ToString()); throw; }` | `catch (RuntimeException ex) { log.error(ex.toString(), ex); throw ex; }` |
 
 **The `Location` of a planned job (Q38).** `CreatedAtRoute("GetByDate", new { planningDate = planning.Id }, ...)` passes the `WorkshopPlanningId` object as the route value, and ASP.NET Core formats it with `Convert.ToString`, i.e. its type name (verified: `.../api/WorkshopPlanning/Pitstop.WorkshopManagementAPI.Domain.ValueObjects.WorkshopPlanningId`). The port reproduces the mechanism with the Java type name:
@@ -1010,7 +1010,7 @@ URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
 
 **DTOs** are records in the .NET property order; `MaintenanceJobDto.status` is computed in `createFrom` (`"Planned"` when both actual times are null, else `"Completed"`); `VehicleDto.ownerId` stays `null` (Q4). Jackson writes nulls and `LocalDateTime` as `2026-11-26T08:00:00`, like Newtonsoft. The refdata endpoints return the row records as is (`ownerId` filled).
 
-**Tests:** `@WebMvcTest` slices with `@MockitoBean` for `EventSourceRepository<WorkshopPlanning>` (a generic mock bean works), the two handlers, and the refdata repositories. MockMvc has no servlet error page, so for the unhandled 500s (Q2, `InvalidValueException`) assert that the exception leaves the controller: `assertThatThrownBy(() -> mockMvc.perform(...)).hasRootCauseInstanceOf(...)`. The slice does not load `PersistenceConfiguration`, so no database is touched.
+**Tests:** `@WebMvcTest` slices with `@MockitoBean` for `EventSourceRepository<WorkshopPlanning>` (a generic mock bean works), the two handlers, and the refdata repositories. MockMvc has no servlet error page, so for the unhandled 500s (e.g. `InvalidValueException`) assert that the exception leaves the controller: `assertThatThrownBy(() -> mockMvc.perform(...)).hasRootCauseInstanceOf(...)`. The slice does not load `PersistenceConfiguration`, so no database is touched.
 
 **Compose:** no `depends_on` on the EventHandler (as in .NET). `/hc` stays DOWN until the EventHandler has created the `WorkshopManagement` read DB; with a `start_period` of 30 s the API turns healthy at the first check after that.
 

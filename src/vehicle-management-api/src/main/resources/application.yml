@@ -50,10 +50,8 @@ springdoc:
   swagger-ui:
     path: /swagger
     urls:
-      # Known issue (Q10): the Swagger UI's definition label is "CustomerManagement API - v1" (copy-paste
-      # from the CustomerManagementAPI), so it is wrong. The document title itself is the
-      # correct "VehicleManagement API" (OpenApiConfiguration).
-      - name: CustomerManagement API - v1
+      # The Swagger UI's definition label; the document title is set in OpenApiConfiguration.
+      - name: VehicleManagement API - v1
         url: /swagger/v1/swagger.json
 
 pitstop:

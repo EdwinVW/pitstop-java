@@ -35,9 +35,9 @@ public class FinishMaintenanceJobCommandHandler {
      *
      * @return the planning, or {@code null} when there is no planning for the date
      * @throws nl.pitstop.workshopmanagementapi.domain.exceptions.MaintenanceJobNotFoundException when the planning
-     *         has no such job (the API returns 500, known issue Q2)
+     *         has no such job (the API returns 404)
      * @throws nl.pitstop.workshopmanagementapi.domain.exceptions.BusinessRuleViolationException when the job is
-     *         already finished (500 as well, Q2)
+     *         already finished (the API returns 409)
      * @throws nl.pitstop.workshopmanagementapi.repositories.ConcurrencyException when the planning was changed
      *         concurrently
      */

@@ -18,9 +18,11 @@ import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
 import org.junit.jupiter.api.Test;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 /**
- * Tests of the MIME structure (see the class comment of {@link SmtpEmailCommunicator}) and of known issue Q21.
+ * Tests of the MIME structure (see the class comment of {@link SmtpEmailCommunicator}), of known issue Q21 and of
+ * the mail sender configuration.
  */
 class SmtpEmailCommunicatorTests {
 
@@ -94,6 +96,32 @@ class SmtpEmailCommunicatorTests {
 
         // act + assert: no exception reaches the worker (and "sent" is logged anyway)
         assertThatCode(() -> unreachable.sendEmail(message("<htm></htm></body>\n"))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void constructor_UserConfigured_UsesTheConfiguredCredentialsWithAuth() {
+        // act
+        JavaMailSenderImpl client = sut.client();
+
+        // assert
+        assertThat(client.getHost()).isEqualTo("localhost");
+        assertThat(client.getPort()).isEqualTo(25);
+        assertThat(client.getUsername()).isEqualTo("mailuser");
+        assertThat(client.getPassword()).isEqualTo("secret");
+        assertThat(client.getJavaMailProperties().getProperty("mail.smtp.auth")).isEqualTo("true");
+    }
+
+    @Test
+    void constructor_NoUserConfigured_DisablesAuth() {
+        for (String userName : new String[] {null, "", "  "}) {
+            // act
+            JavaMailSenderImpl client = new SmtpEmailCommunicator("localhost", 25, userName, "secret").client();
+
+            // assert
+            assertThat(client.getUsername()).isNull();
+            assertThat(client.getPassword()).isNull();
+            assertThat(client.getJavaMailProperties().getProperty("mail.smtp.auth")).isEqualTo("false");
+        }
     }
 
     private static MailMessage message(String body) {

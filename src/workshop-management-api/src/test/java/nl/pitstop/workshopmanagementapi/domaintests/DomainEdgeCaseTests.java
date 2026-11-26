@@ -27,7 +27,7 @@ import nl.pitstop.workshopmanagementapi.testdatabuilders.WorkshopPlanningCreated
 import org.junit.jupiter.api.Test;
 
 /**
- * Edge cases of the domain that are easy to break: regex semantics, the Q2 exception message, event-sourcing
+ * Edge cases of the domain that are easy to break: regex semantics, the job-not-found message, event-sourcing
  * versions, and the case-sensitive vehicle rule.
  */
 class DomainEdgeCaseTests {
@@ -117,15 +117,14 @@ class DomainEdgeCaseTests {
     }
 
     @Test
-    void finish_Unknown_MaintenanceJob_Should_Throw_NotFound_With_The_Known_Message() {
+    void finish_Unknown_MaintenanceJob_Should_Throw_NotFound() {
         WorkshopPlanning sut = WorkshopPlanning.create(LocalDate.now());
         UUID jobId = UUID.randomUUID();
         FinishMaintenanceJob command = new FinishMaintenanceJobCommandBuilder().withJobId(jobId).build();
 
-        // Known issue (Q2): the message misses "not".
         assertThatThrownBy(() -> sut.finishMaintenanceJob(command))
                 .isInstanceOf(MaintenanceJobNotFoundException.class)
-                .hasMessage("Maintenance job with id " + jobId + " found.");
+                .hasMessage("Maintenance job with id " + jobId + " not found.");
         assertThat(sut.getVersion()).isEqualTo(1);
     }
 

@@ -14,6 +14,7 @@ import nl.pitstop.workshopmanagementapi.commands.PlanMaintenanceJob;
 import nl.pitstop.workshopmanagementapi.domain.entities.MaintenanceJob;
 import nl.pitstop.workshopmanagementapi.domain.entities.WorkshopPlanning;
 import nl.pitstop.workshopmanagementapi.domain.exceptions.BusinessRuleViolationException;
+import nl.pitstop.workshopmanagementapi.domain.exceptions.MaintenanceJobNotFoundException;
 import nl.pitstop.workshopmanagementapi.domain.valueobjects.WorkshopPlanningId;
 import nl.pitstop.workshopmanagementapi.dtos.BusinessRuleViolation;
 import nl.pitstop.workshopmanagementapi.dtos.MaintenanceJobDto;
@@ -43,8 +44,9 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * <ul>
  *   <li>Plan: 201 + {@code Location} + the planning; 409 {@code {"errorMessage": ...}} on a business-rule
  *       violation; 500 (empty) on a concurrency conflict; 400 (empty) on an invalid route value or body.</li>
- *   <li>Finish: 200 (empty); 404 when there is no planning for the date; 500 for an unknown or already finished
- *       job (known issue Q2, the domain exception is not mapped) or a concurrency conflict.</li>
+ *   <li>Finish: 200 (empty); 404 (empty) when there is no planning for the date or no such job in it; 409
+ *       {@code {"errorMessage": ...}} when the job is already finished; 500 (empty) on a concurrency conflict;
+ *       400 (empty) on an invalid route value or body.</li>
  *   <li>Other exceptions (e.g. an {@code InvalidValueException} for a start-time after the end-time) are not
  *       handled: 500 with Spring Boot's default error body.</li>
  * </ul>
@@ -162,24 +164,31 @@ public class WorkshopPlanningController {
     }
 
     @PutMapping("/{planningDate}/jobs/{jobId}/finish")
-    public ResponseEntity<Void> finishMaintenanceJob(@PathVariable String planningDate, @PathVariable UUID jobId,
+    public ResponseEntity<Object> finishMaintenanceJob(@PathVariable String planningDate, @PathVariable UUID jobId,
             @RequestBody FinishMaintenanceJob command) {
         try {
             // ModelState.IsValid: the date must be valid (an invalid jobId or body never gets here)
             LocalDate date = parsePlanningDate(planningDate);
             if (date != null) {
-                // handle command
-                // Known issue (Q23): the route jobId is bound (and must be a UUID), but the job to finish is
-                // the one in the body (command.jobId()).
-                WorkshopPlanning planning = finishMaintenanceJobCommandHandler.handleCommand(date, command);
+                try {
+                    // handle command
+                    // Known issue (Q23): the route jobId is bound (and must be a UUID), but the job to finish is
+                    // the one in the body (command.jobId()).
+                    WorkshopPlanning planning = finishMaintenanceJobCommandHandler.handleCommand(date, command);
 
-                // handle result
-                if (planning == null) {
+                    // handle result
+                    if (planning == null) {
+                        return ResponseEntity.notFound().build();
+                    }
+
+                    // return result
+                    return ResponseEntity.ok().build();
+                } catch (MaintenanceJobNotFoundException ex) {
+                    // Empty body, like the 404 for a missing planning.
                     return ResponseEntity.notFound().build();
+                } catch (BusinessRuleViolationException ex) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(new BusinessRuleViolation(ex.getMessage()));
                 }
-
-                // return result
-                return ResponseEntity.ok().build();
             }
             return ResponseEntity.badRequest().build();
         } catch (ConcurrencyException ex) {

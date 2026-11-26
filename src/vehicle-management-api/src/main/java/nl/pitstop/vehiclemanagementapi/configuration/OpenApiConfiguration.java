@@ -7,10 +7,8 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The OpenAPI document: title "VehicleManagement API", version "v1".
- * The document and UI paths are set in application.yml ({@code springdoc.*}).
- *
- * <p>The title is correct here; only the Swagger UI label in application.yml has the copy-paste error
- * "CustomerManagement API - v1" (known issue Q10).
+ * The document and UI paths and the Swagger UI label ("VehicleManagement API - v1") are set in
+ * application.yml ({@code springdoc.*}).
  */
 @Configuration
 public class OpenApiConfiguration {

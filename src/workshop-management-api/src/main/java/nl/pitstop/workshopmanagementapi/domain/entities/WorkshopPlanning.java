@@ -104,9 +104,8 @@ public class WorkshopPlanning extends AggregateRoot<WorkshopPlanningId, Workshop
         // find job
         MaintenanceJob job = findJob(command.jobId());
         if (job == null) {
-            // Known issue (Q2): the message misses "not", and the API turns this exception into a 500.
             throw new MaintenanceJobNotFoundException(
-                    "Maintenance job with id %s found.".formatted(command.jobId()));
+                    "Maintenance job with id %s not found.".formatted(command.jobId()));
         }
 
         // check business rules

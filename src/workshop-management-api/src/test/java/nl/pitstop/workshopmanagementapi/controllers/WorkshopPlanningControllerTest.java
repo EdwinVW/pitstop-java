@@ -50,7 +50,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * Web-layer tests for {@link WorkshopPlanningController}: the routes, status codes, headers and bodies of the
  * controller, with the repository and the command handlers mocked.
  *
- * <p>Unhandled exceptions (the 500s of known issue Q2 and of an {@code InvalidValueException}) are not turned into a
+ * <p>Unhandled exceptions (the 500 of an {@code InvalidValueException}) are not turned into a
  * response by MockMvc, which has no servlet error page; those tests assert that the exception leaves the controller
  * (a running server answers 500).
  */
@@ -325,27 +325,27 @@ class WorkshopPlanningControllerTest {
     }
 
     @Test
-    void finishMaintenanceJob_UnknownJob_IsNotHandled() {
-        // Known issue (Q2): the MaintenanceJobNotFoundException is not mapped to 404 → 500.
+    void finishMaintenanceJob_UnknownJob_Returns404WithoutBody() throws Exception {
         when(finishMaintenanceJobCommandHandler.handleCommand(any(), any())).thenThrow(
-                new MaintenanceJobNotFoundException("Maintenance job with id " + JOB_ID + " found."));
+                new MaintenanceJobNotFoundException("Maintenance job with id " + JOB_ID + " not found."));
 
-        assertThatThrownBy(() -> mockMvc.perform(
-                put("/api/workshopplanning/{planningDate}/jobs/{jobId}/finish", "2026-11-26", JOB_ID)
-                        .contentType(MediaType.APPLICATION_JSON).content(FINISH_MAINTENANCE_JOB_JSON)))
-                .hasRootCauseInstanceOf(MaintenanceJobNotFoundException.class);
+        mockMvc.perform(put("/api/workshopplanning/{planningDate}/jobs/{jobId}/finish", "2026-11-26", JOB_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content(FINISH_MAINTENANCE_JOB_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(""));
     }
 
     @Test
-    void finishMaintenanceJob_AlreadyFinished_IsNotHandled() {
-        // Known issue (Q2): unlike the plan action, the finish action does not map the business rule to 409.
+    void finishMaintenanceJob_AlreadyFinished_Returns409WithErrorMessage() throws Exception {
         when(finishMaintenanceJobCommandHandler.handleCommand(any(), any())).thenThrow(
                 new BusinessRuleViolationException("An already finished job can not be finished."));
 
-        assertThatThrownBy(() -> mockMvc.perform(
-                put("/api/workshopplanning/{planningDate}/jobs/{jobId}/finish", "2026-11-26", JOB_ID)
-                        .contentType(MediaType.APPLICATION_JSON).content(FINISH_MAINTENANCE_JOB_JSON)))
-                .hasRootCauseInstanceOf(BusinessRuleViolationException.class);
+        mockMvc.perform(put("/api/workshopplanning/{planningDate}/jobs/{jobId}/finish", "2026-11-26", JOB_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content(FINISH_MAINTENANCE_JOB_JSON))
+                .andExpect(status().isConflict())
+                .andExpect(content().json("""
+                        {"errorMessage": "An already finished job can not be finished."}
+                        """, JsonCompareMode.STRICT));
     }
 
     @Test

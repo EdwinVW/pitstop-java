@@ -26,8 +26,8 @@ pitstop:
     exchange: Pitstop
     queue: Invoicing
     routing-key: ""
-  # E-mail settings (the host is set per profile). user/pwd are passed to the communicator, which
-  # ignores them (known issue Q1).
+  # E-mail settings (the host is set per profile). user/pwd are used for SMTP auth;
+  # leave user empty to disable auth. MailDev does not offer AUTH, so it accepts the mail unauthenticated.
   email:
     port: 25
     user: mailuser

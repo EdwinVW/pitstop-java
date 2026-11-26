@@ -23,8 +23,8 @@ All .NET paths are relative to the root of the original .NET repository (`src/..
 
 | # | Quirk | Java status | Phase |
 |---|---|---|---|
-| [Q1](#q1-smtp-uses-literal-credentials) | SMTP sends the literal strings `_username`/`_password` instead of the configured credentials | ported | 7, 8 |
-| [Q2](#q2-finishing-an-unknown-job-returns-500) | Finishing an unknown (or already finished) job returns 500 instead of 404 (or 409) | ported | 6 |
+| [Q1](#q1-smtp-uses-literal-credentials) | SMTP sends the literal strings `_username`/`_password` instead of the configured credentials | fixed in Java (2026-11-26) | 7, 8 |
+| [Q2](#q2-finishing-an-unknown-job-returns-500) | Finishing an unknown (or already finished) job returns 500 instead of 404 (or 409) | fixed in Java (2026-11-26) | 6 |
 | [Q3](#q3-timeservice-fires-24h-after-start) | TimeService fires 24h after start, not at midnight | ported | 2 |
 | [Q4](#q4-vehicledtoownerid-never-filled) | `VehicleDTO.OwnerId` is never filled | ported | 6, 9 |
 | [Q5](#q5-bootstrap-3-cdn-with-bootstrap-4-fallback) | Bootstrap 3 CDN with a local Bootstrap 4.1.3 fallback | ported (accepted 2026-11-26) | 9 |
@@ -32,7 +32,7 @@ All .NET paths are relative to the root of the original .NET repository (`src/..
 | [Q7](#q7-fragile-invoiceid) | InvoiceId uses 12-hour `hh` and `Substring(0, 4)` | ported | 8 |
 | [Q8](#q8-messages-are-published-non-persistent) | Messages are published non-persistent | ported | 0 |
 | [Q9](#q9-transient-registrations-re-initialize-per-resolve) | Transient registrations: DB init and RabbitMQ connection per resolve | fixed by platform | 3–6 |
-| [Q10](#q10-vehicle-api-swagger-ui-label-says-customermanagement) | Vehicle API Swagger UI label says "CustomerManagement" | ported | 4 |
+| [Q10](#q10-vehicle-api-swagger-ui-label-says-customermanagement) | Vehicle API Swagger UI label says "CustomerManagement" | fixed in Java (2026-11-26) | 4 |
 | [Q11](#q11-webapp-client-declares-a-nonexistent-endpoint) | WebApp client declares a nonexistent `POST /workshopplanning/{date}` | omitted, with comment | 9 |
 | [Q12](#q12-rabbitmq-connect-retry-never-retries) | Polly retry around an async lambda never retries (RabbitMQ connect) | fixed in Java | 0 |
 | [Q13](#q13-unacknowledged-messages-on-false-or-exception) | Callback returning `false` (or throwing): message neither acked nor nacked | ported | 0 |
@@ -51,7 +51,7 @@ All .NET paths are relative to the root of the original .NET repository (`src/..
 | [Q26](#q26-invoice-amount-column-overflows-at-1000) | Invoice `Amount` column overflows at € 1000 | ported | 8 |
 | [Q27](#q27-invoice-is-mailed-before-it-is-stored-without-a-transaction) | Invoice is mailed before it is stored, without a transaction | ported | 8 |
 | [Q28](#q28-malformed-invoice-html) | Malformed invoice HTML | ported | 8 |
-| [Q29](#q29-auditlogservice-reads-the-clock-twice-per-message) | AuditlogService reads the clock twice per message (midnight race) | ported | 1 |
+| [Q29](#q29-auditlogservice-reads-the-clock-twice-per-message) | AuditlogService reads the clock twice per message (midnight race) | fixed in Java (2026-11-26) | 1 |
 | [Q30](#q30-json-property-names-are-matched-case-sensitively) | Inbound JSON property names: case-insensitive (Newtonsoft) vs case-sensitive (Jackson) | platform difference | 3, 4, 6 |
 | [Q31](#q31-skipped-adding-vehicle-goes-to-the-console-only) | EventHandler: "Skipped adding vehicle" goes to the console only | fixed in Java | 5 |
 | [Q32](#q32-maintenancejobfinished-handler-logs-skipped-adding) | EventHandler: the `MaintenanceJobFinished` handler logs "Skipped adding maintenance job" | ported | 5 |
@@ -108,15 +108,21 @@ Not a quirk, but worth knowing when the .NET WebApp is used as a reference: it c
 
 - **Description:** Both mail classes receive the configured user name and password (`Email:User`/`Email:Pwd`), store them in `_userName`/`_password`, and then ignore them: the credentials are set to the string literals `"_username"` and `"_password"` (`new NetworkCredential("_username", "_password")`). It works only because MailDev does not check credentials. In fact the literals are never even sent: `SmtpClient` only authenticates when the server advertises `AUTH`, and MailDev 1.1.0 does not (its `EHLO` reply lists only PIPELINING, 8BITMIME, SMTPUTF8 and STARTTLS; verified in Phase 7).
 - **.NET:** `src/NotificationService/NotificationChannels/SMTPEmailNotifier.cs` (line 24), `src/InvoiceService/CommunicationChannels/SMTPEmailCommunicator.cs` (line 24); configuration read in `src/NotificationService/Program.cs` and `src/InvoiceService/Program.cs`.
-- **Java status:** ported (NotificationService, Phase 7): `SmtpEmailNotifier` receives the configured credentials and ignores them, configures the literals `_username`/`_password`, and sets `mail.smtp.auth=false` (faithful, because MailDev offers no AUTH), with a comment. `spring.mail.*` is deliberately not used, so Boot's mail auto-configuration stays off. The InvoiceService (Phase 8) does the same in `SmtpEmailCommunicator`.
-- **Fix:** Use the configured credentials, and enable SMTP auth only when a user name is configured.
+- **Java status:** fixed in Java (2026-11-26). Phases 7 and 8 first ported it (literals, `mail.smtp.auth=false`). Now `SmtpEmailNotifier` (NotificationService) and `SmtpEmailCommunicator` (InvoiceService) use the configured `pitstop.email.user`/`pwd`, and set `mail.smtp.auth=true` only when a user name is configured (non-blank); without one, no credentials are set and auth is off. `spring.mail.*` is still deliberately not used, so Boot's mail auto-configuration stays off.
+- **Behavior change:** against MailDev, none. With `mail.smtp.auth=true`, Jakarta Mail (Angus Mail 2.0.5) authenticates only when the server advertises `AUTH` in its `EHLO` reply, and otherwise sends without authenticating, as .NET's `SmtpClient` does. Verified on 2026-11-26 with a fake SMTP server: without `AUTH` advertised, the client goes straight from `EHLO` to `MAIL FROM`; with `AUTH PLAIN LOGIN` advertised, it sends `AUTH LOGIN` first. So the default configuration (`user: mailuser`) keeps working against MailDev. Against an SMTP server that does require auth, Java now logs in with the configured credentials, where .NET would try `_username`/`_password`. Tests: `SmtpEmailNotifierTests` and `SmtpEmailCommunicatorTests` (`constructor_*`).
+- **Fix (.NET):** Use the configured credentials (`new NetworkCredential(_userName, _password)`), and set them only when a user name is configured.
 
 ### Q2: Finishing an unknown job returns 500
 
 - **Description:** `PUT /api/workshopplanning/{date}/jobs/{jobId}/finish` for a job that does not exist in the planning makes the aggregate throw `MaintenanceJobNotFoundException`. The controller only catches `ConcurrencyException`, so the request fails with **500** instead of 404. (A missing *planning* does return 404.) The same applies to finishing a job that is **already finished**: the business rule throws `BusinessRuleViolationException`, which the finish action does not map to 409 (unlike the plan action), so that is a 500 too. Bonus: the exception message reads "Maintenance job with id ... found." (missing "not").
 - **.NET:** `src/WorkshopManagementAPI/Controllers/WorkshopPlanningController.cs` (`FinishMaintenanceJobAsync`), `src/WorkshopManagementAPI/Domain/Entities/WorkshopPlanning.cs` (`FinishMaintenanceJob`), `src/WorkshopManagementAPI/Domain/BusinessRules/MaintenanceJobRules.cs` (`FinishedMaintenanceJobCanNotBeFinished`).
-- **Java status:** ported. Domain (Phase 6a): `WorkshopPlanning.finishMaintenanceJob` throws `MaintenanceJobNotFoundException("Maintenance job with id <uuid> found.")` (the UUID prints lowercase with dashes in both stacks) and the business rule throws `BusinessRuleViolationException`; covered by `JavaPortDomainTests`. API (Phase 6c): `WorkshopPlanningController.finishMaintenanceJob` catches neither, so an unknown job and an already finished job both return 500 (verified live; Boot's JSON error body instead of .NET's empty Production 500). Unit tests `finishMaintenanceJob_UnknownJob_IsNotHandled` and `finishMaintenanceJob_AlreadyFinished_IsNotHandled`.
-- **Fix:** Map `MaintenanceJobNotFoundException` to 404 and `BusinessRuleViolationException` to 409 (with `{ errorMessage }`, like the plan action); fix the message text.
+- **Java status:** fixed in Java (2026-11-26). Phases 6a and 6c first ported it (message without "not", both exceptions unmapped → 500). Now `WorkshopPlanningController.finishMaintenanceJob` maps `MaintenanceJobNotFoundException` to **404** with an empty body (like the 404 for a missing planning) and `BusinessRuleViolationException` to **409** with `{ "errorMessage": ... }` (like the plan action). `WorkshopPlanning.finishMaintenanceJob` throws `MaintenanceJobNotFoundException("Maintenance job with id <uuid> not found.")`.
+- **Behavior change:**
+  - API: finishing an unknown job returns 404 (was 500 with Boot's JSON error body); finishing an already finished job returns 409 `{"errorMessage": "An already finished job can not be finished."}` (was 500). No error is logged for either any more (Boot logged the unhandled exception). The exception message now reads "... not found.".
+  - WebApp: no visible change. Its finish action retries every exception from the API call and then shows the Offline view (Q60), so a 404 or 409 ends where the 500 did. (The finish page of an unknown job does not get this far anyway: it already ends in the Offline view on the `GET`, see Q61.)
+  - Docs updated: [message catalog](../src/contracts/message-catalog.md) (finish row), [porting guide](porting-guide.md) (6a/6c).
+  - Tests: `finishMaintenanceJob_UnknownJob_Returns404WithoutBody`, `finishMaintenanceJob_AlreadyFinished_Returns409WithErrorMessage` (`WorkshopPlanningControllerTest`) and `finish_Unknown_MaintenanceJob_Should_Throw_NotFound` (`DomainEdgeCaseTests`).
+- **Fix (.NET):** Catch `MaintenanceJobNotFoundException` → `NotFound()` and `BusinessRuleViolationException` → `StatusCode(409, new BusinessRuleViolation(ex.Message))` in `FinishMaintenanceJobAsync`; add "not" to the message.
 
 ### Q3: TimeService fires 24h after start
 
@@ -175,8 +181,9 @@ Not a quirk, but worth knowing when the .NET WebApp is used as a reference: it c
 
 - **Description:** The VehicleManagementAPI registers its OpenAPI document with the correct title **"VehicleManagement API"** (`SwaggerDoc`), but the Swagger UI endpoint is registered as `SwaggerEndpoint("/swagger/v1/swagger.json", "CustomerManagement API - v1")` (copy-paste from the CustomerManagementAPI). So only the **definition label in the Swagger UI** is wrong, not the document title. *(The porting plan describes this as "the Swagger title says CustomerManagement"; that is not accurate.)*
 - **.NET:** `src/VehicleManagementAPI/Program.cs` (lines 25 and 52).
-- **Java status:** ported: the OpenAPI title is "VehicleManagement API"; the wrong "CustomerManagement API - v1" label is reproduced with `springdoc.swagger-ui.urls[0].name` (the counterpart of `SwaggerEndpoint(url, name)`, already used with the correct label by the CustomerManagementAPI), with a comment. Verified in Phase 4: `/swagger/v1/swagger.json/swagger-config` has `urls[0].name = "CustomerManagement API - v1"`, and `/swagger/v1/swagger.json` has `info.title = "VehicleManagement API"`.
-- **Fix:** Label the Swagger UI endpoint "VehicleManagement API - v1".
+- **Java status:** fixed in Java (2026-11-26). Phase 4 first ported it: `springdoc.swagger-ui.urls[0].name` (the counterpart of `SwaggerEndpoint(url, name)`) was "CustomerManagement API - v1". Now the label in the VehicleManagementAPI's `application.yml` is "VehicleManagement API - v1"; the OpenAPI title stays "VehicleManagement API" (`OpenApiConfiguration`).
+- **Behavior change:** the Swagger UI's definition dropdown shows "VehicleManagement API - v1", and `/swagger/v1/swagger.json/swagger-config` returns `urls[0].name = "VehicleManagement API - v1"`. The document URL, the document itself and the API are unchanged. Docs updated: [porting guide](porting-guide.md) (R9 example, R13 tip) and `src/README.md`. Test: `OpenApiConfigurationTest` (title, version and UI label).
+- **Fix (.NET):** Label the Swagger UI endpoint "VehicleManagement API - v1" in `src/VehicleManagementAPI/Program.cs`.
 
 ### Q11: WebApp client declares a nonexistent endpoint
 
@@ -322,8 +329,9 @@ Not a quirk, but worth knowing when the .NET WebApp is used as a reference: it c
 - **Found in:** Phase 1.
 - **Description:** `HandleMessageAsync` calls `DateTime.Now` twice: once for the timestamp in the line and once for the file name. A message handled exactly at midnight can get yesterday's timestamp in today's file (or, in theory, the other way around). Harmless in practice, but the audit log is then not strictly ordered per file.
 - **.NET:** `src/AuditlogService/AuditLogWorker.cs` (`HandleMessageAsync`).
-- **Java status:** ported: `AuditLogWorker.handleMessage` reads the (injected) clock twice; the unit test `handleMessage_ClockPassesMidnightBetweenReads_WritesYesterdaysTimestampToTodaysFile` pins the behavior.
-- **Fix:** Read the clock once per message and use that value for both.
+- **Java status:** fixed in Java (2026-11-26). Phase 1 first ported it (two clock reads). Now `AuditLogWorker.handleMessage` reads the (injected) clock once and uses that value for both the line's timestamp and the file name.
+- **Behavior change:** a message handled exactly at midnight now lands in the file of the day in its timestamp, so every line in a file carries that file's date. The line format, file name format and the clock's time zone are unchanged. Test: `handleMessage_ClockPassesMidnightDuringHandling_WritesTimestampToFileOfTheSameDay` (`AuditLogWorkerTest`; it replaces `handleMessage_ClockPassesMidnightBetweenReads_WritesYesterdaysTimestampToTodaysFile`).
+- **Fix (.NET):** Read the clock once per message (`var now = DateTime.Now;`) and use that value for both.
 
 ### Q30: JSON property names are matched case-sensitively
 

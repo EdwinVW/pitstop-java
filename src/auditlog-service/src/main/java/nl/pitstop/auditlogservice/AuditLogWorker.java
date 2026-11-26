@@ -81,11 +81,11 @@ public class AuditLogWorker implements SmartLifecycle, MessageHandlerCallback {
      */
     @Override
     public boolean handleMessage(String messageType, String body) throws IOException {
-        // Known issue (Q29): the clock is read twice, once for the line and once for the file name,
-        // so a message handled exactly at midnight can end up with yesterday's timestamp in today's file.
-        String logMessage = LocalDateTime.now(clock).format(LINE_TIMESTAMP_FORMAT) + " - " + body
-                + System.lineSeparator();
-        Path logFile = logPath.resolve(LocalDateTime.now(clock).format(FILE_DATE_FORMAT) + "-auditlog.txt");
+        // The clock is read once, so the timestamp in the line always matches the date of the file,
+        // also for a message handled exactly at midnight.
+        LocalDateTime now = LocalDateTime.now(clock);
+        String logMessage = now.format(LINE_TIMESTAMP_FORMAT) + " - " + body + System.lineSeparator();
+        Path logFile = logPath.resolve(now.format(FILE_DATE_FORMAT) + "-auditlog.txt");
         Files.writeString(logFile, logMessage, StandardCharsets.UTF_8,
                 StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 

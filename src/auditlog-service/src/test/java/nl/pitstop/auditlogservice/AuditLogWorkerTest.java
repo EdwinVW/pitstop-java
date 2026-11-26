@@ -132,16 +132,18 @@ class AuditLogWorkerTest {
     }
 
     @Test
-    void handleMessage_ClockPassesMidnightBetweenReads_WritesYesterdaysTimestampToTodaysFile() throws IOException {
-        // Known issue (Q29): the clock is read twice per message.
+    void handleMessage_ClockPassesMidnightDuringHandling_WritesTimestampToFileOfTheSameDay() throws IOException {
+        // The clock steps past midnight after its first read: the line and the file name must both use
+        // that first read.
         Clock steppingClock = new SteppingClock(
                 Instant.parse("2026-11-26T23:59:59.999999Z"), Instant.parse("2026-11-27T00:00:00Z"));
         AuditLogWorker worker = createWorker(tempDir, steppingClock);
 
         worker.handleMessage("DayHasPassed", BODY);
 
-        assertThat(Files.readString(tempDir.resolve("2026-11-27-auditlog.txt")))
-                .startsWith("2026-11-26 23:59:59:999999 - ");
+        assertThat(Files.readAllLines(tempDir.resolve("2026-11-26-auditlog.txt")))
+                .containsExactly("2026-11-26 23:59:59:999999 - " + BODY);
+        assertThat(tempDir.resolve("2026-11-27-auditlog.txt")).doesNotExist();
     }
 
     @Test

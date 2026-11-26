@@ -11,7 +11,7 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
  * Sends plain-text mail over SMTP.
  *
  * <p>The mail sender is built here instead of using Spring Boot's auto-configured {@code JavaMailSender}
- * ({@code spring.mail.*}). Known issue (Q1): it receives the configured credentials and ignores them.
+ * ({@code spring.mail.*}). It authenticates with the configured credentials.
  */
 public class SmtpEmailNotifier implements EmailNotifier {
 
@@ -19,10 +19,7 @@ public class SmtpEmailNotifier implements EmailNotifier {
 
     private final String smtpServer;
     private final int smtpPort;
-    // Known issue (Q1): stored, but never used (see the constructor).
-    @SuppressWarnings({"unused", "FieldCanBeLocal"})
     private final String userName;
-    @SuppressWarnings({"unused", "FieldCanBeLocal"})
     private final String password;
     private final JavaMailSenderImpl client;
 
@@ -54,21 +51,29 @@ public class SmtpEmailNotifier implements EmailNotifier {
                 .log("Notification mail sent to {}.", to);
     }
 
+    /** The configured mail sender; package-private for tests. */
+    JavaMailSenderImpl client() {
+        return client;
+    }
+
     private JavaMailSenderImpl createClient() {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(smtpServer);
         sender.setPort(smtpPort);
 
-        // Known issue (Q1): the credentials are the string literals "_username" and "_password" instead of
-        // the configured user name and password.
-        sender.setUsername("_username");
-        sender.setPassword("_password");
+        // SMTP auth is enabled only when a user name is configured.
+        boolean useAuth = userName != null && !userName.isBlank();
+        if (useAuth) {
+            sender.setUsername(userName);
+            sender.setPassword(password);
+        }
 
         Properties properties = new Properties();
-        // Known issue (Q1): mail.smtp.auth=false means the credentials above are never sent. MailDev (without
-        // incoming credentials) does not advertise AUTH in its EHLO response anyway (it advertises PIPELINING,
-        // 8BITMIME, SMTPUTF8 and STARTTLS only), so against MailDev this makes no difference.
-        properties.put("mail.smtp.auth", "false");
+        // With mail.smtp.auth=true, Jakarta Mail only authenticates when the server advertises AUTH in its EHLO
+        // response; otherwise it sends without authenticating (as .NET's SmtpClient does). MailDev (without
+        // incoming credentials) advertises PIPELINING, 8BITMIME, SMTPUTF8 and STARTTLS only, so against MailDev
+        // the mail goes out unauthenticated.
+        properties.put("mail.smtp.auth", Boolean.toString(useAuth));
         // No STARTTLS (MailDev offers it); that is JavaMail's default, made explicit here.
         properties.put("mail.smtp.starttls.enable", "false");
         sender.setJavaMailProperties(properties);
