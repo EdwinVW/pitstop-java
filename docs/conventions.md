@@ -198,7 +198,7 @@ Spring Boot 4 uses **Jackson 3**:
   ```
 - **Comments where it counts**: explain choices, and mark known issues. Every known issue gets a comment with its backlog id:
   ```java
-  // Known issue (Q7): the invoice id uses the 12-hour clock ("hh") and the first 4 chars of the customer id.
+  // Known issue (Q27): the invoice is mailed first and stored afterwards, without a transaction.
   ```
 - **SOLID, but not at all cost**: when a principle is broken on purpose, say why in a comment.
 - **No Lombok, no MapStruct**, and no other libraries outside the approved list in ADR-0003 without asking first.

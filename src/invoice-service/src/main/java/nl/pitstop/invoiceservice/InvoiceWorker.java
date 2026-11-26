@@ -52,8 +52,10 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
     // Scale 2 on purpose: it determines the scale (and so the printed form) of the amounts.
     private static final BigDecimal HOURLY_RATE = new BigDecimal("18.50");
 
-    // Known issue (Q7): "hh" is the 12-hour clock without an AM/PM marker.
-    private static final DateTimeFormatter INVOICE_ID_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddhhmmss");
+    // "HH": the 24-hour clock, so a morning and an afternoon invoice never share a timestamp.
+    private static final DateTimeFormatter INVOICE_ID_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    // The number of customer-id characters in the invoice id (fewer when the customer id is shorter).
+    private static final int INVOICE_ID_CUSTOMER_CHARS = 4;
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     // The number of 100 ns ticks in an hour (see totalHours).
@@ -169,11 +171,11 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
             String customerId = jobsPerCustomer.getKey();
             Customer customer = repo.getCustomer(customerId);
 
-            // Known issue (Q7): 12-hour "hh", and substring(0, 4) throws for a customer id shorter than 4
-            // characters. An unknown customer gives null, and the NullPointerException on customer.customerId()
-            // ends the handling of this message (caught and logged in handleMessage, Q14): the remaining
-            // customers are not invoiced.
-            String invoiceId = invoiceDate.format(INVOICE_ID_FORMAT) + "-" + customerId.substring(0, 4);
+            // The invoice id is the invoice time plus the first (up to) 4 characters of the customer id.
+            // An unknown customer gives null, and the NullPointerException on customer.customerId() ends the
+            // handling of this message (caught and logged in handleMessage, Q14): the remaining customers are
+            // not invoiced.
+            String invoiceId = createInvoiceId(invoiceDate, customerId);
             LocalDateTime invoiceDay = invoiceDate.toLocalDate().atStartOfDay();
             String invoiceCustomerId = customer.customerId();
             String jobIds = jobsPerCustomer.getValue().stream().map(MaintenanceJob::jobId)
@@ -206,6 +208,12 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
                     .addKeyValue("Customer", customer.name())
                     .log("Invoice {} sent to {}", invoice.invoiceId(), customer.name());
         }
+    }
+
+    /** {@code yyyyMMddHHmmss-<first 4 characters of the customer id>}, or the whole id when it is shorter. */
+    private static String createInvoiceId(LocalDateTime invoiceDate, String customerId) {
+        String customerPart = customerId.substring(0, Math.min(INVOICE_ID_CUSTOMER_CHARS, customerId.length()));
+        return invoiceDate.format(INVOICE_ID_FORMAT) + "-" + customerPart;
     }
 
     private void sendInvoice(Customer customer, Invoice invoice) {

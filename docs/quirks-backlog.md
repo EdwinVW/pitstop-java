@@ -2,7 +2,7 @@
 
 The Java port is a **faithful port**: it reproduces the behavior of the .NET version, including its bugs and oddities ("quirks"), so both versions can be compared one-to-one. Every quirk is listed here with its status in Java and a suggested fix. Fixing them is optional and happens after parity (Phase 11), one item at a time, each with a behavior-change note or ADR.
 
-In the code, a ported quirk is marked with a comment that carries its id, e.g. `// Faithful port: quirk Q7`.
+In the code, a ported quirk is marked with a comment that carries its id, e.g. `// Faithful port: quirk Q27`.
 
 All .NET paths are relative to the root of the original .NET repository (`src/...`). Each item was verified against the .NET source (state of 2026-11-26).
 
@@ -29,7 +29,7 @@ All .NET paths are relative to the root of the original .NET repository (`src/..
 | [Q4](#q4-vehicledtoownerid-never-filled) | `VehicleDTO.OwnerId` is never filled | ported | 6, 9 |
 | [Q5](#q5-bootstrap-3-cdn-with-bootstrap-4-fallback) | Bootstrap 3 CDN with a local Bootstrap 4.1.3 fallback | ported (accepted 2026-11-26) | 9 |
 | [Q6](#q6-registerplanning-command-without-an-endpoint) | `RegisterPlanning` command without an endpoint | ported (API); omitted, with comment (WebApp) | 6, 9 |
-| [Q7](#q7-fragile-invoiceid) | InvoiceId uses 12-hour `hh` and `Substring(0, 4)` | ported | 8 |
+| [Q7](#q7-fragile-invoiceid) | InvoiceId uses 12-hour `hh` and `Substring(0, 4)` | fixed in Java (2026-11-26) | 8 |
 | [Q8](#q8-messages-are-published-non-persistent) | Messages are published non-persistent | ported | 0 |
 | [Q9](#q9-transient-registrations-re-initialize-per-resolve) | Transient registrations: DB init and RabbitMQ connection per resolve | fixed by platform | 3–6 |
 | [Q10](#q10-vehicle-api-swagger-ui-label-says-customermanagement) | Vehicle API Swagger UI label says "CustomerManagement" | fixed in Java (2026-11-26) | 4 |
@@ -156,8 +156,14 @@ Not a quirk, but worth knowing when the .NET WebApp is used as a reference: it c
 
 - **Description:** The invoice id is `$"{invoiceDate:yyyyMMddhhmmss}-{customerId.Substring(0, 4)}"`. `hh` is the **12-hour** clock without an AM/PM marker, so invoices created at 01:00:00 and 13:00:00 on the same day for customers that share the first four characters get the same id. Because `InvoiceId` is the primary key, the second insert fails (after the mail was sent, see Q27). `Substring(0, 4)` throws when a customer id is shorter than 4 characters (the WebApp generates 32-character ids, but the API accepts any string).
 - **.NET:** `src/InvoiceService/InvoiceWorker.cs` (`HandleAsync(DayHasPassed)`, line 96); table definition in `src/InvoiceService/Repositories/SqlServerInvoiceRepository.cs`.
-- **Java status:** ported (Phase 8): `DateTimeFormatter.ofPattern("yyyyMMddhhmmss")` with the injected `Clock`, and `customerId.substring(0, 4)`. Unit-tested: `invoiceId_Uses12HourClockAndFirst4CharactersOfCustomerId_Q7` (01:05:09 and 13:05:09 both give `20261126010509-3f8a`) and `dayHasPassed_CustomerIdShorterThan4Characters_AbortsTheRun_Q7`. Seen live: an invoice at 12:57:24 UTC got the id `20261126125724-3f8a`; the .NET reference run at 13:48 CET produced `20261126014822-3f8a`.
-- **Fix:** Use `HH` (24-hour clock) and a collision-free id (e.g. a sequence or UUID), and do not assume a minimum customer id length.
+- **Java status:** fixed in Java (2026-11-26), with the smallest change (architect's choice from four options; the others were the full customer id, a random suffix, or a plain UUID). Phase 8 first ported it (`hh`, `substring(0, 4)`). Now `InvoiceWorker.createInvoiceId` builds `yyyyMMddHHmmss-<first (up to) 4 characters of the customer id>`: the 24-hour clock, and the whole customer id when it is shorter than 4 characters.
+- **Behavior change:**
+  - Afternoon invoices get the 24-hour time in their id: at 13:50:00 the id is `20261126135000-3f8a` (was `20261126015000-3f8a`, the .NET value). The id appears in the mail subject ("Pitstop Garage Invoice #..."), in the mail body ("Invoice reference") and as the `InvoiceId` primary key. The format and length are otherwise unchanged; existing rows are not touched.
+  - A customer id shorter than 4 characters (e.g. `abc`) no longer aborts the `DayHasPassed` run: the invoice gets the id `...-abc` and is mailed and stored. (Was an exception, caught and acked, Q14: no customer was invoiced.)
+  - **Remaining risk (accepted):** the id is still not collision-free. One `DayHasPassed` run invoices all customers in a loop, usually within the same second, so two customers whose ids share the first 4 characters get the same id, and the second insert fails after its mail was sent (Q27). With 32-hex-character ids from the WebApp the chance per pair is 1 in 65,536.
+  - Golden files (`src/test/resources/golden/invoice-body-*.html`) regenerated: only the two "Invoice reference" lines changed. Since Q7 and Q28 share these files, they no longer equal the .NET output on those lines.
+  - Tests (`InvoiceWorkerOutputTests`): `invoiceId_UsesTwentyFourHourClockAndFirst4CharactersOfCustomerId` (01:05:09 → `20261126010509-3f8a`, 13:05:09 → `20261126130509-3f8a`) and `dayHasPassed_CustomerIdShorterThan4Characters_UsesTheWholeCustomerIdInTheInvoiceId`; they replace the two `_Q7` tests.
+- **Fix (.NET):** Use `HH`, and take `customerId.Substring(0, Math.Min(4, customerId.Length))`. For a collision-free id, use a sequence or UUID.
 
 ### Q8: Messages are published non-persistent
 
@@ -317,7 +323,7 @@ Not a quirk, but worth knowing when the .NET WebApp is used as a reference: it c
 
 - **Description:** The invoice mail body starts with `<htm><body ...>`, uses `<image src='cid:banner.jpg'>` instead of `<img>`, and ends with `</htm></body>` (wrong tag name and wrong nesting order). Mail clients render it anyway.
 - **.NET:** `src/InvoiceService/InvoiceWorker.cs` (`SendInvoice`).
-- **Java status:** ported (Phase 8), **verified byte-for-byte** against the real .NET worker with golden files (including null address lines, a non-ASCII name and HTML in a description; see [conventions: golden files](conventions.md#14-golden-files-for-byte-exact-output)), and live in MailDev (the decoded `html` of a Java mail equals that of a .NET-sent mail with the same data, apart from the time-dependent invoice id). See also Q53 (no HTML encoding).
+- **Java status:** ported (Phase 8), **verified byte-for-byte** against the real .NET worker with golden files (including null address lines, a non-ASCII name and HTML in a description; see [conventions: golden files](conventions.md#14-golden-files-for-byte-exact-output)), and live in MailDev (the decoded `html` of a Java mail equals that of a .NET-sent mail with the same data, apart from the time-dependent invoice id). Since the Q7 fix (2026-11-26), the invoice id in the golden files uses the 24-hour clock, so those two lines differ from the .NET output; the HTML structure is unchanged. See also Q53 (no HTML encoding).
 - **Fix:** Generate valid HTML (`<html><body>...<img ...>...</body></html>`), ideally from a template.
 
 ---

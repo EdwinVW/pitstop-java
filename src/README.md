@@ -6,7 +6,7 @@ It is built with Java 25 LTS, Spring Boot 4 and Maven (one `pom.xml` per service
 
 - **Architecture**: see the [arc42 documentation](../docs/arc42/arc42.md) and the [ADRs](../docs/adr/); the code conventions are in [docs/conventions.md](../docs/conventions.md).
 - **Message contract**: the services exchange camelCase JSON messages over a single RabbitMQ fanout exchange, documented in the [message catalog](contracts/message-catalog.md).
-- **Known issues**: behaviour that is known to be wrong or awkward is listed, with a suggested fix, in the [known-issues backlog](../docs/quirks-backlog.md); the code marks each one with its id (`// Known issue (Q7): ...`).
+- **Known issues**: behaviour that is known to be wrong or awkward is listed, with a suggested fix, in the [known-issues backlog](../docs/quirks-backlog.md); the code marks each one with its id (`// Known issue (Q27): ...`).
 
 ## Prerequisites
 

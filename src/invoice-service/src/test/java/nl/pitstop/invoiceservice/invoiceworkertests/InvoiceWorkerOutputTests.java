@@ -100,7 +100,7 @@ class InvoiceWorkerOutputTests {
         verify(emailMock).sendEmail(mail.capture());
         assertThat(mail.getValue().from()).isEqualTo("invoicing@pitstop.nl");
         assertThat(mail.getValue().to()).isEqualTo("pitstop@prestoprint.nl");
-        assertThat(mail.getValue().subject()).isEqualTo("Pitstop Garage Invoice #20261126015000-3f8a");
+        assertThat(mail.getValue().subject()).isEqualTo("Pitstop Garage Invoice #20261126135000-3f8a");
         assertThat(mail.getValue().bodyHtml()).isTrue();
         assertThat(mail.getValue().attachments()).hasSize(1);
         Attachment banner = mail.getValue().attachments().getFirst();
@@ -127,7 +127,7 @@ class InvoiceWorkerOutputTests {
         ArgumentCaptor<Invoice> invoices = ArgumentCaptor.forClass(Invoice.class);
         verify(repoMock, times(2)).registerInvoice(invoices.capture());
         Invoice invoice1 = invoices.getAllValues().get(0);
-        assertThat(invoice1.invoiceId()).isEqualTo("20261126015000-3f8a");
+        assertThat(invoice1.invoiceId()).isEqualTo("20261126135000-3f8a");
         assertThat(invoice1.invoiceDate()).isEqualTo(DAY);
         assertThat(invoice1.customerId()).isEqualTo("3f8a1c2e9b7d4e6fa0c5d3b2e1f4a6c7");
         assertThat(invoice1.amount()).isEqualTo(new BigDecimal("124.96")); // equals: also the scale (2)
@@ -141,7 +141,7 @@ class InvoiceWorkerOutputTests {
                 26-11-2026 : Odd seconds on vehicle with license AB-123-C - Duration: 1.121388888888889 hour - Amount: &euro; 20.75
                 """);
         Invoice invoice2 = invoices.getAllValues().get(1);
-        assertThat(invoice2.invoiceId()).isEqualTo("20261126015000-b2c4");
+        assertThat(invoice2.invoiceId()).isEqualTo("20261126135000-b2c4");
         assertThat(invoice2.amount()).isEqualTo(new BigDecimal("27.75"));
         assertThat(invoice2.jobIds()).isEqualTo("55555555-5555-5555-5555-555555555555");
     }
@@ -164,7 +164,7 @@ class InvoiceWorkerOutputTests {
     }
 
     @Test
-    void invoiceId_Uses12HourClockAndFirst4CharactersOfCustomerId_Q7() {
+    void invoiceId_UsesTwentyFourHourClockAndFirst4CharactersOfCustomerId() {
         // arrange: the same customer invoiced at 01:05:09 and at 13:05:09
         Customer customer = new CustomerBuilder().withCustomerId("3f8a1c2e9b7d4e6fa0c5d3b2e1f4a6c7").build();
         MaintenanceJob job = new MaintenanceJobBuilder().withCustomerId(customer.customerId()).build();
@@ -175,16 +175,16 @@ class InvoiceWorkerOutputTests {
         workerAt(LocalDateTime.of(2026, 11, 26, 1, 5, 9)).handleMessage("DayHasPassed", dayHasPassedJson);
         workerAt(LocalDateTime.of(2026, 11, 26, 13, 5, 9)).handleMessage("DayHasPassed", dayHasPassedJson);
 
-        // assert: both get the same id (no AM/PM marker), so the second insert would hit the primary key
+        // assert: the morning and the afternoon invoice get different ids
         ArgumentCaptor<Invoice> invoices = ArgumentCaptor.forClass(Invoice.class);
         verify(repoMock, times(2)).registerInvoice(invoices.capture());
         assertThat(invoices.getAllValues()).extracting(Invoice::invoiceId)
-                .containsExactly("20261126010509-3f8a", "20261126010509-3f8a");
+                .containsExactly("20261126010509-3f8a", "20261126130509-3f8a");
         assertThat(invoices.getAllValues()).extracting(Invoice::invoiceDate).containsOnly(DAY);
     }
 
     @Test
-    void dayHasPassed_CustomerIdShorterThan4Characters_AbortsTheRun_Q7() {
+    void dayHasPassed_CustomerIdShorterThan4Characters_UsesTheWholeCustomerIdInTheInvoiceId() {
         // arrange
         Customer customer = new CustomerBuilder().withCustomerId("abc").build();
         MaintenanceJob job = new MaintenanceJobBuilder().withCustomerId(customer.customerId()).build();
@@ -194,10 +194,12 @@ class InvoiceWorkerOutputTests {
         // act
         boolean acked = workerAt(GOLDEN_NOW).handleMessage("DayHasPassed", dayHasPassedJson);
 
-        // assert: substring(0, 4) throws; caught, logged and acked (Q14)
+        // assert: the invoice is mailed and stored as usual
         assertThat(acked).isTrue();
-        verifyNoInteractions(emailMock);
-        verify(repoMock, never()).registerInvoice(any());
+        verify(emailMock).sendEmail(any());
+        ArgumentCaptor<Invoice> invoice = ArgumentCaptor.forClass(Invoice.class);
+        verify(repoMock).registerInvoice(invoice.capture());
+        assertThat(invoice.getValue().invoiceId()).isEqualTo("20261126135000-abc");
     }
 
     @Test
@@ -222,7 +224,7 @@ class InvoiceWorkerOutputTests {
 
     @Test
     void dayHasPassed_MailIsSentBeforeTheInvoiceIsStored_AndAStoreFailureSkipsLaterCustomers_Q27() {
-        // arrange: storing the first invoice fails (e.g. Q7 collision or Q26 overflow)
+        // arrange: storing the first invoice fails (e.g. an invoice-id collision or Q26 overflow)
         Customer customer1 = new CustomerBuilder().build();
         Customer customer2 = new CustomerBuilder().build();
         MaintenanceJob job1 = new MaintenanceJobBuilder().withCustomerId(customer1.customerId()).build();
