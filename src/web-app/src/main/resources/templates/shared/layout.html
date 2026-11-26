@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!--/*
+    The page layout. Plain Thymeleaf fragments, no Layout Dialect:
+    every view replaces its own <html> with this fragment and passes
+      - title:   the page title (the about page has none, which gives " - Pitstop"),
+      - content: the body of the view,
+      - scripts: extra scripts, or ~{} for none.
+
+    CDN + fallback (known issue Q5): Bootstrap 3.3.7 and jQuery 2.2.0 come from the Microsoft CDN; the
+    local copies in /lib are the fallback (the local Bootstrap is 4.1.3). The fallback is written out as
+    inline scripts that load the local copy when the CDN copy is missing. The links use lowercase routes.
+*/-->
+<html th:fragment="layout(title, content, scripts)" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title th:text="|${title} - Pitstop|"> - Pitstop</title>
+
+    <link rel="stylesheet" href="https://ajax.aspnetcdn.com/ajax/bootstrap/3.3.7/css/bootstrap.min.css" />
+<meta name="x-stylesheet-fallback-test" content="" class="sr-only" /><script>!function(a,b,c,d){var e,f=document,g=f.getElementsByTagName("SCRIPT"),h=g[g.length-1].previousElementSibling,i=f.defaultView&&f.defaultView.getComputedStyle?f.defaultView.getComputedStyle(h):h.currentStyle;if(i&&i[a]!==b)for(e=0;e<c.length;e++)f.write('<link href="'+c[e]+'" '+d+"/>")}("position","absolute",["/lib/bootstrap/dist/css/bootstrap.min.css"], "rel=\u0022stylesheet\u0022 ");</script>
+    <link rel="stylesheet" th:href="@{/dist/css/main.min.css}" />
+</head>
+<body>
+    <nav class="navbar navbar-inverse navbar-fixed-top">
+        <div class="container">
+            <div class="navbar-header">
+                <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+                    <span class="sr-only">Toggle navigation</span>
+                    <span class="icon-bar"></span>
+                    <span class="icon-bar"></span>
+                    <span class="icon-bar"></span>
+                </button>
+                <a class="navbar-brand" th:href="@{/}">Pitstop</a>
+            </div>
+            <div class="navbar-collapse collapse">
+                <ul class="nav navbar-nav">
+                    <li><a id="MainMenu.Home" th:href="@{/}">Home</a></li>
+                    <li><a id="MainMenu.CustomerManagement" th:href="@{/customermanagement}">Customer Management</a></li>
+                    <li><a id="MainMenu.VehicleManagement" th:href="@{/vehiclemanagement}">Vehicle Management</a></li>
+                    <li><a id="MainMenu.WorkshopManagement" th:href="@{/workshopmanagement}">Workshop Management</a></li>
+                    <li><a id="MainMenu.About" th:href="@{/home/about}">About</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    <div class="container body-content">
+        <th:block th:replace="${content}" />
+        <hr />
+        <footer>
+            <p>&copy; 2017 - <th:block th:text="${#temporals.year(#temporals.createNow())}">2026</th:block> Pitstop</p>
+        </footer>
+    </div>
+
+    <script src="https://ajax.aspnetcdn.com/ajax/jquery/jquery-2.2.0.min.js" crossorigin="anonymous" integrity="sha384-K+ctZQ+LL8q6tP7I94W+qzQsfRV2a+AfHIi9k8z8l9ggpc8X+Ytst4yBo/hH+8Fk">
+    </script>
+<script>(window.jQuery||document.write("\u003Cscript src=\u0022/lib/jquery/dist/jquery.min.js\u0022 crossorigin=\u0022anonymous\u0022 integrity=\u0022sha384-K\u002BctZQ\u002BLL8q6tP7I94W\u002BqzQsfRV2a\u002BAfHIi9k8z8l9ggpc8X\u002BYtst4yBo/hH\u002B8Fk\u0022\u003E\u003C/script\u003E"));</script>
+    <script src="https://ajax.aspnetcdn.com/ajax/bootstrap/3.3.7/bootstrap.min.js" crossorigin="anonymous" integrity="sha384-Tc5IQib027qvyjSMfHjOMaLkfuWVxZxUPnCJA7l2mCWNIpG9mGCD8wGNIcPD7Txa">
+    </script>
+<script>(window.jQuery && window.jQuery.fn && window.jQuery.fn.modal||document.write("\u003Cscript src=\u0022/lib/bootstrap/dist/js/bootstrap.min.js\u0022 crossorigin=\u0022anonymous\u0022 integrity=\u0022sha384-Tc5IQib027qvyjSMfHjOMaLkfuWVxZxUPnCJA7l2mCWNIpG9mGCD8wGNIcPD7Txa\u0022\u003E\u003C/script\u003E"));</script>
+    <script th:src="@{/dist/js/main.min.js}"></script>
+
+    <th:block th:replace="${scripts}" />
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='Customer Details', content=~{::content}, scripts=~{})}">
+<!--/* Known issue: an unknown customer (null) makes this template fail, which shows the error page. */-->
+<th:block th:fragment="content">
+<h3 id="PageTitle">Customer Management - details</h3>
+
+<table class="table">
+    <tbody>
+        <tr>
+            <td width="150">Name :</td>
+            <td><b th:text="${model.customer.name}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">Address :</td>
+            <td><b th:text="${model.customer.address}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">City :</td>
+            <td><b th:text="${model.customer.city}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">Postalcode :</td>
+            <td><b th:text="${model.customer.postalCode}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">Telephonenumber :</td>
+            <td><b th:text="${model.customer.telephoneNumber}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">Emailaddress :</td>
+            <td><b th:text="${model.customer.emailAddress}"></b></td>
+        </tr>
+            <tr th:if="${model.customer.loyaltyLevel != null}">
+                <td width="150">LoyaltyLevel :</td>
+                <td><img th:src="|/images/${model.customer.loyaltyLevel}.png|" /></td>
+            </tr>
+    </tbody>
+</table>
+<span><a id="BackButton" class="btn btn-default" th:href="@{/customermanagement}">Back</a></span>
+</th:block>
+</html>

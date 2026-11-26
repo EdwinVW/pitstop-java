@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!--/* ${today} comes from the controller (which reads the injected Clock). */-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='Workshop Management', content=~{::content}, scripts=~{})}">
+<th:block th:fragment="content">
+<h3 id="PageTitle">Workshop Management - overview</h3>
+
+<div style="margin-top: 10px; margin-bottom: 10px;">
+    <a class="btn btn-default" th:href="@{/workshopmanagement(planningDate=${#temporals.format(model.date.minusDays(1), 'yyyy-MM-dd')})}"><</a>
+    <span class="text-primary"><b th:text="${#temporals.format(model.date, 'dd-MM-yyyy')}"></b></span>
+    <a class="btn btn-default" th:href="@{/workshopmanagement(planningDate=${#temporals.format(model.date.plusDays(1), 'yyyy-MM-dd')})}">></a>
+    <a class="btn btn-default" th:href="@{/workshopmanagement(planningDate=${#temporals.format(today, 'yyyy-MM-dd')})}">Today</a>
+</div>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Status</th>
+            <th>Start Time</th>
+            <th>End Time</th>
+            <th>Vehicle</th>
+            <th>Description</th>
+        </tr>
+    </thead>
+    <tbody>
+            <tr th:each="job : ${model.maintenanceJobs}" th:class="|clickable ${job.status == 'Completed' ? 'completedjob' : ''}|" th:onclick="|location.href = '@{/workshopmanagement/details(planningDate=${#temporals.format(model.date, 'yyyy-MM-dd')},jobId=${job.id})}'|">
+                <td th:text="${job.status}"></td>
+                <td th:text="${#temporals.format(job.startTime, 'HH:mm')}"></td>
+                <td th:text="${#temporals.format(job.endTime, 'HH:mm')}"></td>
+                <td th:text="|${job.vehicle.brand} ${job.vehicle.type} [${job.vehicle.licenseNumber}]|"></td>
+                <td th:text="${job.description}"></td>
+            </tr>
+    </tbody>
+</table>
+    <a th:if="${!model.date.toLocalDate().isBefore(today)}" id="RegisterMaintenanceJobButton" class="btn btn-default" th:href="@{/workshopmanagement/new(planningDate=${#temporals.format(model.date, 'yyyy-MM-dd')})}">Schedule Maintenance</a>
+</th:block>
+</html>

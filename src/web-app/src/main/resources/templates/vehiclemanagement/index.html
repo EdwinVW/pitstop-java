@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='Vehicles Overview', content=~{::content}, scripts=~{})}">
+<th:block th:fragment="content">
+<h3 id="PageTitle">Vehicle Management - overview</h3>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>License No.</th>
+            <th>Brand</th>
+            <th>Type</th>
+        </tr>
+    </thead>
+    <tbody>
+            <tr th:each="vehicle : ${model.vehicles}" class="clickable" th:onclick="|location.href = '@{/vehiclemanagement/details(licenseNumber=${vehicle.licenseNumber})}'|">
+                <td th:text="${vehicle.licenseNumber}"></td>
+                <td th:text="${vehicle.brand}"></td>
+                <td th:text="${vehicle.type}"></td>
+            </tr>
+    </tbody>
+</table>
+<a id="RegisterVehicleButton" class="btn btn-default" th:href="@{/vehiclemanagement/new}">Register vehicle</a>
+</th:block>
+</html>

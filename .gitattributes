@@ -1,0 +1,17 @@
+# Normalize line endings of text files in the repository.
+* text=auto
+
+# Shell scripts run inside Linux containers and on macOS: always LF.
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.Dockerfile text eol=lf
+
+# Language-aware diffs.
+*.java diff=java
+*.html diff=html
+*.md   diff=markdown
+
+# Binary files.
+*.png binary
+*.jpg binary
+*.ico binary

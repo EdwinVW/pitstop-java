@@ -1,0 +1,31 @@
+# Shared settings of the AuditlogService (all profiles). Profile-specific settings (host names, paths,
+# the Seq endpoint) live in application-dev.yml and application-prod.yml.
+spring:
+  application:
+    # The service name; also the OpenTelemetry service.name in Seq.
+    name: AuditlogService
+  profiles:
+    # Local development by default; Docker Compose sets SPRING_PROFILES_ACTIVE=prod.
+    default: dev
+  main:
+    # A worker has no web server to keep the JVM alive. Keep it running until it is stopped
+    # (SIGTERM / Ctrl+C), regardless of whether the RabbitMQ client threads are daemon threads.
+    keep-alive: true
+
+pitstop:
+  # RabbitMQ handler settings (the host is set per profile).
+  # Demo credentials inline on purpose (backlog item B2).
+  rabbitmq-handler:
+    username: rabbitmquser
+    password: DEBmbwkSrzy9D1T9cJfa
+    exchange: Pitstop
+    queue: Auditlog
+    routing-key: ""
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          # OTLP over HTTP (protobuf) to Seq's native ingestion endpoint (the endpoint is set per profile).
+          transport: http

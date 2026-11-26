@@ -1,0 +1,266 @@
+# Pitstop - Docker Compose definition.
+#
+# Infrastructure (RabbitMQ, SQL Server, MailDev, Seq) plus all services. Container data lives
+# in ./.containerdata (relative to this file, git-ignored); delete it for a clean start.
+#
+# Demo secrets (SA password, RabbitMQ user) are inline on purpose.
+# Externalizing them is backlog item B2 (see docs/quirks-backlog.md in the repository root).
+
+# Explicit project name, so the stack is named the same regardless of the folder it is
+# checked out in.
+name: pitstop-java
+
+services:
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitmq
+    volumes:
+      - ./.containerdata/rabbitmq/var/lib/rabbitmq:/var/lib/rabbitmq
+      - ./rabbitmq:/etc/pitstop
+    ports:
+      - "15672:15672"
+      - "5672:5672"
+    environment:
+      - RABBITMQ_CONFIG_FILE=/etc/pitstop/rabbitmq.conf
+    # Lets services use `depends_on: condition: service_healthy` instead of
+    # relying only on connect-retries at startup.
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 20s
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sqlserver
+    volumes:
+      - ./.containerdata/sqlserver/mssql:/var/opt/mssql
+      - ./.containerdata/sqlserver/data:/var/opt/mssql/data
+      - ./.containerdata/sqlserver/log:/var/opt/mssql/log
+      - ./.containerdata/sqlserver/secrets:/var/opt/mssql/secrets
+      - ./.containerdata/sqlserver/backups:/var/opt/mssql/backups
+    ports:
+      - "1434:1433"
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_PID=Developer
+      - MSSQL_SA_PASSWORD=8jkGh47hnDw89H@q8LN2
+    # See the rabbitmq healthcheck. sqlcmd (mssql-tools18) ships with the image;
+    # -C trusts the self-signed server certificate. `$$` escapes `$` for Compose, so the
+    # variable is expanded inside the container.
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  mailserver:
+    image: maildev/maildev:1.1.0
+    container_name: mailserver
+    ports:
+      - "25:25"
+      - "4000:80"
+
+  logserver:
+    image: datalust/seq:latest
+    container_name: logserver
+    ports:
+      - "5341:80"
+    environment:
+      - ACCEPT_EULA=Y
+      - SEQ_FIRSTRUN_NOAUTHENTICATION=true
+
+  # No container_name and port 5000 on a random host port;
+  # docker-compose.local.yml maps it to 5000:5000.
+  vehiclemanagementapi:
+    image: pitstop-java/vehiclemanagementapi:1.0
+    build:
+      context: ./vehicle-management-api
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+    ports:
+      - "5000"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+    # Same check as the Dockerfile HEALTHCHECK; start_period gives the JVM, the database
+    # initialization (Flyway) and the RabbitMQ connect time before failures count, so the
+    # WebApp can use `depends_on: condition: service_healthy`.
+    healthcheck:
+      test: ["CMD", "curl", "--silent", "--fail", "http://localhost:5000/hc"]
+      interval: 30s
+      timeout: 3s
+      retries: 1
+      start_period: 30s
+
+  # No container_name and port 5100 on a random host port;
+  # docker-compose.local.yml maps it to 5100:5100.
+  customermanagementapi:
+    image: pitstop-java/customermanagementapi:1.0
+    build:
+      context: ./customer-management-api
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+    ports:
+      - "5100"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+    # Same check as the Dockerfile HEALTHCHECK; start_period gives the JVM, the database
+    # initialization (Flyway) and the RabbitMQ connect time before failures count, so the
+    # WebApp can use `depends_on: condition: service_healthy`.
+    healthcheck:
+      test: ["CMD", "curl", "--silent", "--fail", "http://localhost:5100/hc"]
+      interval: 30s
+      timeout: 3s
+      retries: 1
+      start_period: 30s
+
+  # Event-sourced workshop planning + refdata. Reads the WorkshopManagement read DB that the
+  # workshopmanagementeventhandler creates and fills; creates its own WorkshopManagementEventStore DB.
+  workshopmanagementapi:
+    image: pitstop-java/workshopmanagementapi:1.0
+    build:
+      context: ./workshop-management-api
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+    ports:
+      - "5200"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+    # Same check as the Dockerfile HEALTHCHECK; start_period gives the JVM, the event-store initialization
+    # (CREATE DATABASE/TABLE with retry) and the RabbitMQ connect time before failures count, so the
+    # WebApp can use `depends_on: condition: service_healthy`. /hc checks both databases, so the
+    # service only becomes healthy once the EventHandler has created the WorkshopManagement read DB.
+    healthcheck:
+      test: ["CMD", "curl", "--silent", "--fail", "http://localhost:5200/hc"]
+      interval: 30s
+      timeout: 3s
+      retries: 1
+      start_period: 30s
+
+  # Writes every message on the Pitstop exchange to a daily file.
+  auditlogservice:
+    image: pitstop-java/auditlogservice:1.0
+    build:
+      context: ./auditlog-service
+    container_name: auditlogservice
+    depends_on:
+      # Wait until RabbitMQ accepts connections. The messaging library
+      # also retries the connection (9 x 5 s), so this is belt and braces.
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      # The audit-log files land on the host in
+      # .containerdata/auditlog/<yyyy-MM-dd>-auditlog.txt, next to the other container data.
+      # Linux hosts: the container runs as uid 10001; if Docker creates this folder as root, the service
+      # cannot write to it. Create it first (mkdir -p .containerdata/auditlog && chown 10001 ...).
+      - ./.containerdata/auditlog:/var/log/pitstop/auditlog
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+    # A worker: no ports and no healthcheck.
+
+  # Builds the WorkshopManagement read model from events.
+  workshopmanagementeventhandler:
+    image: pitstop-java/workshopmanagementeventhandler:1.0
+    build:
+      context: ./workshop-management-event-handler
+    container_name: workshopmanagementeventhandler
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+
+  # Sends maintenance reminders on DayHasPassed.
+  notificationservice:
+    image: pitstop-java/notificationservice:1.0
+    build:
+      context: ./notification-service
+    container_name: notificationservice
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+      # mailserver has no healthcheck in the infra compose, so it can only be "started".
+      mailserver:
+        condition: service_started
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+
+  # Publishes DayHasPassed once a day after it started (known issue Q3: not at midnight).
+  timeservice:
+    image: pitstop-java/timeservice:1.0
+    build:
+      context: ./time-service
+    container_name: timeservice
+    depends_on:
+      # Wait until RabbitMQ accepts connections. The messaging library
+      # also retries the connection (9 x 5 s), so this is belt and braces.
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      # The defaults (application.yml) are a 10 s check interval and a 1-day day length. For a
+      # demo, shorten the day here, e.g. PITSTOP_TIME_DAYLENGTH=5m (and PITSTOP_TIME_CHECKINTERVAL=2s).
+      # Beware: every "day" triggers reminders (NotificationService) and invoices (InvoiceService).
+    # A worker: no ports and no healthcheck.
+
+  # Invoices finished jobs on DayHasPassed.
+  invoiceservice:
+    image: pitstop-java/invoiceservice:1.0
+    build:
+      context: ./invoice-service
+    container_name: invoiceservice
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+      # mailserver has no healthcheck in the infra compose, so it can only be "started".
+      mailserver:
+        condition: service_started
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+
+  # Web front-end: Spring MVC + Thymeleaf on http://localhost:7005. Calls the three APIs over HTTP
+  # (prod profile: customermanagementapi:5100, vehiclemanagementapi:5000, workshopmanagementapi:5200).
+  # Start only once the APIs are healthy. The WebApp itself does not need
+  # them to start (an unreachable API gives that area's Offline view), but this keeps the first page useful.
+  webapp:
+    image: pitstop-java/webapp:1.0
+    build:
+      context: ./web-app
+    container_name: webapp
+    depends_on:
+      customermanagementapi:
+        condition: service_healthy
+      vehiclemanagementapi:
+        condition: service_healthy
+      workshopmanagementapi:
+        condition: service_healthy
+    ports:
+      - "7005:7005"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+    # Same check as the Dockerfile HEALTHCHECK. /hc has no health indicators of its own
+    # (no database), so it is UP as soon as the JVM has started (~2 s); start_period as for the APIs.
+    healthcheck:
+      test: ["CMD", "curl", "--silent", "--fail", "http://localhost:7005/hc"]
+      interval: 30s
+      timeout: 3s
+      retries: 1
+      start_period: 30s

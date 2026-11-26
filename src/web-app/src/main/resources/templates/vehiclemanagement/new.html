@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!--/*
+    See customermanagement/new.html for the data-val-* attributes, names and ids. The regex pattern is the one of
+    Vehicle.LICENSE_NUMBER_PATTERN (a test checks that both are the same).
+    Known issue: after an invalid POST the owner list is empty (the controller does not repopulate it).
+*/-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='Register Vehicle', content=~{::content}, scripts=~{shared/validation-scripts :: scripts})}">
+<th:block th:fragment="content">
+<h3 id="PageTitle">Vehicle Management - register vehicle</h3>
+
+<form method="post" th:action="@{/vehiclemanagement/register}">
+    <div class="form-group">
+        <label for="Vehicle_LicenseNumber">License number</label>
+        <input type="text" class="form-control" th:classappend="${modelState.hasError('Vehicle.LicenseNumber')} ? 'input-validation-error'" data-val="true" data-val-regex="LicenseNumber is not in a valid format." data-val-regex-pattern="^((\d{1,3}|[a-zA-Z]{1,3})-){2}(\d{1,3}|[a-zA-Z]{1,3})$" data-val-required="The License number field is required." id="Vehicle_LicenseNumber" name="Vehicle.LicenseNumber" th:value="${modelState.value('Vehicle.LicenseNumber', model.vehicle?.licenseNumber)}" />
+        <span th:replace="~{shared/forms :: validationMessage('Vehicle.LicenseNumber')}"></span>
+    </div>
+    <div class="form-group">
+        <label for="Vehicle_Brand">Brand</label>
+        <input type="text" class="form-control" th:classappend="${modelState.hasError('Vehicle.Brand')} ? 'input-validation-error'" data-val="true" data-val-required="The Brand field is required." id="Vehicle_Brand" name="Vehicle.Brand" th:value="${modelState.value('Vehicle.Brand', model.vehicle?.brand)}" />
+        <span th:replace="~{shared/forms :: validationMessage('Vehicle.Brand')}"></span>
+    </div>
+    <div class="form-group">
+        <label for="Vehicle_Type">Type</label>
+        <input type="text" class="form-control" th:classappend="${modelState.hasError('Vehicle.Type')} ? 'input-validation-error'" data-val="true" data-val-required="The Type field is required." id="Vehicle_Type" name="Vehicle.Type" th:value="${modelState.value('Vehicle.Type', model.vehicle?.type)}" />
+        <span th:replace="~{shared/forms :: validationMessage('Vehicle.Type')}"></span>
+    </div>
+    <div class="form-group">
+        <label for="Vehicle_OwnerId">Owner</label>
+        <select class="form-control" th:classappend="${modelState.hasError('SelectedCustomerId')} ? 'input-validation-error'" data-val="true" data-val-required="Owner is required" id="SelectedCustomerId" name="SelectedCustomerId"><th:block th:each="item : ${model.customers}"><option th:selected="${item.value == modelState.value('SelectedCustomerId', model.selectedCustomerId)}" th:value="${item.value}" th:text="${item.text}"></option>
+</th:block></select>
+        <span th:replace="~{shared/forms :: validationMessage('SelectedCustomerId')}"></span>
+    </div>
+    <span><button id="SubmitButton" type="submit" class="btn btn-default">Register</button></span>
+    <span><a id="CancelButton" class="btn btn-default" th:href="@{/vehiclemanagement}">Cancel</a></span>
+</form>
+</th:block>
+</html>

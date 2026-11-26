@@ -1,0 +1,49 @@
+# Shared settings of the WorkshopManagementEventHandler (all profiles). Profile-specific settings (host
+# names, the Seq endpoint) live in application-dev.yml and application-prod.yml.
+spring:
+  application:
+    # Known issue (Q33): the service name has a lowercase "h" ("WorkshopManagementEventhandler", unlike
+    # the project name WorkshopManagementEventHandler). It is also the OpenTelemetry service.name in Seq.
+    name: WorkshopManagementEventhandler
+  profiles:
+    # Local development by default; Docker Compose sets SPRING_PROFILES_ACTIVE=prod.
+    default: dev
+  main:
+    # A worker has no web server to keep the JVM alive. Keep it running until it is stopped
+    # (SIGTERM / Ctrl+C), regardless of whether the RabbitMQ client threads are daemon threads.
+    keep-alive: true
+  datasource:
+    # The WorkshopManagement read-model database (the URL is set per profile).
+    # Demo credentials inline on purpose (backlog item B2).
+    username: sa
+    password: 8jkGh47hnDw89H@q8LN2
+  jpa:
+    hibernate:
+      # The schema is owned by Flyway (db/migration); Hibernate only checks that the mapping matches it.
+      ddl-auto: validate
+      naming:
+        # Use the @Table/@Column names as-is (PascalCase, as in the Flyway migration), no snake_case.
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    properties:
+      hibernate:
+        # Strings are nvarchar in the schema; map String to NVARCHAR so the validation matches
+        # (and parameters are bound as Unicode).
+        use_nationalized_character_data: true
+
+pitstop:
+  # RabbitMQ handler settings (the host is set per profile).
+  # Demo credentials inline on purpose (backlog item B2).
+  rabbitmq-handler:
+    username: rabbitmquser
+    password: DEBmbwkSrzy9D1T9cJfa
+    exchange: Pitstop
+    queue: WorkshopManagement
+    routing-key: ""
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          # OTLP over HTTP (protobuf) to Seq's native ingestion endpoint (the endpoint is set per profile).
+          transport: http

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!--/* No title, so the browser title is " - Pitstop". */-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='', content=~{::content}, scripts=~{})}">
+<th:block th:fragment="content">
+<div>
+    <img th:src="@{/images/banner.jpg}" />
+    <h3 id="PageTitle">About Pitstop</h3>
+    <p th:text="|Version: ${version}|">Version: 1.0.0</p>
+
+    <p>This is a sample application based on a Garage Management System.</p>
+    <p>The goal of this sample is to demonstrate several Web-Scale Architecture concepts like: Microservices, CQRS, Event Sourcing, DDD, NoSQL.</p>
+    <p>
+        Features include:
+        <ul>
+            <li>Customer Management</li>
+            <li>Vehicle management</li>
+            <li>Workshop management</li>
+            <li>Invoicing</li>
+            <li>Notifications for customers</li>
+        </ul>
+    </p>
+</div>
+</th:block>
+</html>

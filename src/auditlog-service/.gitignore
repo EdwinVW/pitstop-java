@@ -1,0 +1,2 @@
+# Audit-log files written by a local (dev profile) run, see application-dev.yml.
+/auditlog/

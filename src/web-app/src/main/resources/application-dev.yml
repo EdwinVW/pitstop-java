@@ -1,0 +1,13 @@
+# Local development (mvn spring-boot:run): the APIs and Seq on localhost.
+pitstop:
+  api-service-locations:
+    customer-management-api: localhost:5100
+    vehicle-management-api: localhost:5000
+    workshop-management-api: localhost:5200
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          endpoint: http://localhost:5341/ingest/otlp/v1/logs

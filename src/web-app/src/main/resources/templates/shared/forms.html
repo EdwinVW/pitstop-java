@@ -1,0 +1,7 @@
+<!--/*
+    Form helpers. This fragment renders the validation-message span of a field:
+    "field-validation-valid" and empty, or "field-validation-error" with the field's first message after a POST.
+    The data-valmsg-* attributes let jQuery's unobtrusive validation write its client-side messages into it.
+    Expects ${modelState} (see nl.pitstop.webapp.controllers.ModelState).
+*/-->
+<span th:fragment="validationMessage(field)" xmlns:th="http://www.thymeleaf.org" th:class="${modelState.hasError(field)} ? 'text-danger field-validation-error' : 'text-danger field-validation-valid'" th:data-valmsg-for="${field}" data-valmsg-replace="true" th:text="${modelState.error(field)}"></span>

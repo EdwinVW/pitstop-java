@@ -1,0 +1,56 @@
+# WorkshopManagementAPI - shared settings (the profile files hold the host names).
+spring:
+  application:
+    # The service name: also the OpenTelemetry service.name in Seq.
+    name: WorkshopManagementAPI
+  profiles:
+    default: dev
+
+server:
+  port: 5200
+
+# Health checks: only the health endpoint, on /hc. It checks both DataSources (the event store
+# and the WorkshopManagement read model).
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health
+      path-mapping:
+        health: hc
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          # OTLP over HTTP (protobuf) to Seq's native ingestion endpoint (the endpoint is set per profile).
+          transport: http
+
+# Swagger: the OpenAPI document and the Swagger UI, with their URLs and labels.
+springdoc:
+  api-docs:
+    path: /swagger/v1/swagger.json
+  swagger-ui:
+    path: /swagger
+    urls:
+      - name: WorkshopManagement API - v1
+        url: /swagger/v1/swagger.json
+
+pitstop:
+  # The two database connections (event store and read model); bound to the ConnectionStrings record.
+  # The URLs are set per profile. Demo secrets inline on purpose (backlog B2).
+  # Env-var overrides: PITSTOP_CONNECTIONSTRINGS_EVENTSTORE_URL, PITSTOP_CONNECTIONSTRINGS_WORKSHOPMANAGEMENT_URL
+  # (and _USERNAME / _PASSWORD).
+  connection-strings:
+    event-store:
+      username: sa
+      password: 8jkGh47hnDw89H@q8LN2
+    workshop-management:
+      username: sa
+      password: 8jkGh47hnDw89H@q8LN2
+  rabbitmq-publisher:
+    # host is set per profile; port (5672) and virtual-host (/) use the library defaults.
+    # Demo secret inline on purpose (backlog B2).
+    username: rabbitmquser
+    password: DEBmbwkSrzy9D1T9cJfa
+    exchange: Pitstop

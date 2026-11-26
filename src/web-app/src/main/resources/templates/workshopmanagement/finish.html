@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!--/*
+    See workshopmanagement/new.html for the formats. The actual times are not required, so their inputs
+    have no data-val-* attributes. Note the ids: the submit button is "CompleteButton" and the cancel link
+    "BackButton" (the UI test's FinishMaintenanceJobPage clicks "#BackButton").
+*/-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='Finish Maintenance job', content=~{::content}, scripts=~{shared/validation-scripts :: scripts})}">
+<th:block th:fragment="content">
+<h3 id="PageTitle">Workshop Management - finish maintenance job</h3>
+
+<form method="post" th:action="@{/workshopmanagement/finishmaintenancejob}">
+    <div class="form-group">
+        <label for="ActualStartTime">Started at</label>
+        <input type="text" class="form-control" th:classappend="${modelState.hasError('ActualStartTime')} ? 'input-validation-error'" id="ActualStartTime" name="ActualStartTime" th:value="${modelState.value('ActualStartTime', #temporals.format(model.actualStartTime, 'HH:mm'))}" />
+        <span th:replace="~{shared/forms :: validationMessage('ActualStartTime')}"></span>
+    </div>
+    <div class="form-group">
+        <label for="ActualEndTime">Completed at</label>
+        <input type="text" class="form-control" th:classappend="${modelState.hasError('ActualEndTime')} ? 'input-validation-error'" id="ActualEndTime" name="ActualEndTime" th:value="${modelState.value('ActualEndTime', #temporals.format(model.actualEndTime, 'HH:mm'))}" />
+        <span th:replace="~{shared/forms :: validationMessage('ActualEndTime')}"></span>
+    </div>
+    <div class="form-group">
+        <label for="Notes">Mechanic notes</label>
+        <input type="text" class="form-control" th:classappend="${modelState.hasError('Notes')} ? 'input-validation-error'" id="Notes" name="Notes" th:value="${modelState.value('Notes', model.notes)}" />
+        <span th:replace="~{shared/forms :: validationMessage('Notes')}"></span>
+    </div>
+    <input type="hidden" th:classappend="${modelState.hasError('Date')} ? 'input-validation-error'" data-val="true" data-val-required="The Date field is required." id="Date" name="Date" th:value="${modelState.value('Date', #temporals.format(model.date, 'MM/dd/yyyy HH:mm:ss'))}" />
+    <input type="hidden" th:classappend="${modelState.hasError('Id')} ? 'input-validation-error'" data-val="true" data-val-required="The Id field is required." id="Id" name="Id" th:value="${modelState.value('Id', model.id)}" />
+    <span><button id="CompleteButton" type="submit" class="btn btn-default">Complete</button></span>
+    <span><a id="BackButton" class="btn btn-default" th:href="@{/workshopmanagement/details(planningDate=${#temporals.format(model.date, 'yyyy-MM-dd')},jobId=${model.id})}">Cancel</a></span>
+</form>
+</th:block>
+</html>

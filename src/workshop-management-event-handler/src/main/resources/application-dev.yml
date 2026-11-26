@@ -1,0 +1,15 @@
+# Local development (default profile): infrastructure from docker-compose.yml on localhost.
+spring:
+  datasource:
+    url: jdbc:sqlserver://localhost:1434;databaseName=WorkshopManagement;encrypt=true;trustServerCertificate=true
+
+pitstop:
+  rabbitmq-handler:
+    host: localhost
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          endpoint: http://localhost:5341/ingest/otlp/v1/logs

@@ -1,0 +1,8 @@
+{
+  "messageId": "5b7c9d1e-6f8a-4b0c-8d4e-5f6a7b8c9da4",
+  "messageType": "MaintenanceJobFinished",
+  "jobId": "0b6f1a5e-7c2d-4e8f-9a3b-5d4c6e7f8a9b",
+  "startTime": "2026-11-26T08:15:00",
+  "endTime": "2026-11-26T11:30:00",
+  "notes": "Front brake pads replaced. Windscreen washer fluid topped up."
+}

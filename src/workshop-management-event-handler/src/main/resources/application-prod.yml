@@ -1,0 +1,16 @@
+# Docker Compose (SPRING_PROFILES_ACTIVE=prod): the container names on the Compose network.
+spring:
+  datasource:
+    url: jdbc:sqlserver://sqlserver:1433;databaseName=WorkshopManagement;encrypt=true;trustServerCertificate=true
+
+pitstop:
+  rabbitmq-handler:
+    host: rabbitmq
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          # Seq listens on port 80 inside the network (5341 is only the host port mapping).
+          endpoint: http://logserver/ingest/otlp/v1/logs

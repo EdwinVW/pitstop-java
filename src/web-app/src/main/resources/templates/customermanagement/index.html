@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='Customers Overview', content=~{::content}, scripts=~{})}">
+<th:block th:fragment="content">
+<h3 id="PageTitle">Customer Management - overview</h3>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Address</th>
+            <th>City</th>
+            <th>Emailaddress</th>
+        </tr>
+    </thead>
+    <tbody>
+            <tr th:each="customer : ${model.customers}" class="clickable" th:onclick="|location.href = '@{/customermanagement/details/{id}(id=${customer.customerId})}'|">
+                <td th:text="${customer.name}"></td>
+                <td th:text="${customer.address}"></td>
+                <td th:text="${customer.city}"></td>
+                <td th:text="${customer.emailAddress}"></td>
+            </tr>
+    </tbody>
+</table>
+<a id="RegisterCustomerButton" class="btn btn-default" th:href="@{/customermanagement/new}">Register customer</a>
+</th:block>
+</html>

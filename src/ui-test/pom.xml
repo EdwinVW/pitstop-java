@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        The Spring Boot parent is used ONLY for version management (JUnit, AssertJ, mssql-jdbc, plugin
+        versions), as in infrastructure-messaging/. The UI test has no Spring dependencies and no main code:
+        everything lives in the test tree (src/test/java).
+    -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>nl.pitstop</groupId>
+    <artifactId>ui-test</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <name>Pitstop UITest</name>
+    <description>
+        End-to-end UI test of the Pitstop WebApp with Playwright for Java.
+        Runs against a running stack: mvn test -Dgroups=e2e
+    </description>
+
+    <properties>
+        <java.version>25</java.version>
+        <!-- Not in the Spring Boot BOM. -->
+        <playwright.version>1.65.1</playwright.version>
+        <!--
+            The e2e scenario needs the whole stack (WebApp, APIs, RabbitMQ, SQL Server), so a plain
+            "mvn test" excludes it and only runs the offline guard tests. The e2e profile below clears
+            this exclusion as soon as -Dgroups=... is passed.
+        -->
+        <ui-test.excluded-groups>e2e</ui-test.excluded-groups>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.microsoft.playwright</groupId>
+            <artifactId>playwright</artifactId>
+            <version>${playwright.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- DatabaseCleaner (JDBC). -->
+            <groupId>com.microsoft.sqlserver</groupId>
+            <artifactId>mssql-jdbc</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <!-- Explicit, as in every Pitstop pom. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <parameters>true</parameters>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludedGroups>${ui-test.excluded-groups}</excludedGroups>
+                    <environmentVariables>
+                        <!--
+                            Without this, Playwright.create() downloads Chromium, Firefox and WebKit on first
+                            use. Only Chromium is needed; install it once with: mvn exec:java@install-browsers
+                        -->
+                        <PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD>1</PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD>
+                    </environmentVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <!--
+                    The Playwright CLI ships in the playwright jar. "mvn exec:java@install-browsers" installs the
+                    Chromium build that matches ${playwright.version}.
+                -->
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>install-browsers</id>
+                        <configuration>
+                            <mainClass>com.microsoft.playwright.CLI</mainClass>
+                            <arguments>
+                                <argument>install</argument>
+                                <argument>chromium</argument>
+                            </arguments>
+                            <classpathScope>test</classpathScope>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <!-- Active as soon as -Dgroups is given (e.g. -Dgroups=e2e): don't exclude what was asked for. -->
+            <id>e2e</id>
+            <activation>
+                <property>
+                    <name>groups</name>
+                </property>
+            </activation>
+            <properties>
+                <ui-test.excluded-groups></ui-test.excluded-groups>
+            </properties>
+        </profile>
+    </profiles>
+</project>

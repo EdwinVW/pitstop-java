@@ -1,0 +1,46 @@
+# WebApp - shared settings (the profile files hold the host names).
+spring:
+  application:
+    # The service name: also the OpenTelemetry service.name in Seq.
+    name: WebApp
+  profiles:
+    default: dev
+  thymeleaf:
+    servlet:
+      # Render the whole page before sending it. With partial output (Boot's default), an exception halfway a
+      # template (e.g. a Details page for an unknown id) would leave a half page behind; now the error page
+      # replaces it.
+      produce-partial-output-while-processing: false
+  web:
+    resources:
+      chain:
+        strategy:
+          content:
+            # Cache busting for the Vite bundles: links to
+            # /dist/** get a content hash in the file name (main.min-<md5>.css instead of main.min.css?v=<hash>).
+            enabled: true
+            paths: /dist/**
+
+server:
+  port: 7005
+
+# Health checks: only the health endpoint, on /hc (no health indicators of its own: the WebApp has no database).
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health
+      path-mapping:
+        health: hc
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          # OTLP over HTTP (protobuf) to Seq's native ingestion endpoint (the endpoint is set per profile).
+          transport: http
+
+pitstop:
+  # Shown on the home and about pages. Filled from the pom by Maven
+  # resource filtering.
+  version: "@project.version@"

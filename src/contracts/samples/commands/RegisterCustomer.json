@@ -1,0 +1,11 @@
+{
+  "messageId": "7d9e1f3a-8b0c-4d2e-8f6a-7b8c9d0e1fc6",
+  "messageType": "RegisterCustomer",
+  "customerId": "3f8a1c2e9b7d4e6fa0c5d3b2e1f4a6c7",
+  "name": "Jan Jansen",
+  "address": "Hoofdstraat 1",
+  "postalCode": "1234 AB",
+  "city": "Amsterdam",
+  "telephoneNumber": "+31612345678",
+  "emailAddress": "jan.jansen@example.com"
+}

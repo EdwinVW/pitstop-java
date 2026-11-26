@@ -1,0 +1,5 @@
+# Build context = this folder. Only pom.xml and src/ are copied into the image.
+target/
+auditlog/
+.idea/
+*.iml

@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<!--/* Known typo: "verhicle". */-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='Offline', content=~{::content}, scripts=~{})}">
+<th:block th:fragment="content">
+<h3 id="PageTitle">Vehicle Management - offline</h3>
+<p>Unfortunately the verhicle management module is offline at the moment. Try again soon.</p>
+</th:block>
+</html>

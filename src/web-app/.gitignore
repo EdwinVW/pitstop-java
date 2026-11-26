@@ -1,0 +1,3 @@
+# Output of `pnpm build` (Vite): generated from Assets/, by the Dockerfile and locally. Not committed, so the
+# sources in Assets/ are the only truth.
+/src/main/resources/static/dist/

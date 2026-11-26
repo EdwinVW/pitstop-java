@@ -1,0 +1,15 @@
+# Local development (mvn spring-boot:run): infrastructure from docker-compose on localhost.
+spring:
+  datasource:
+    url: jdbc:sqlserver://localhost:1434;databaseName=CustomerManagement;encrypt=true;trustServerCertificate=true
+
+pitstop:
+  rabbitmq-publisher:
+    host: localhost
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          endpoint: http://localhost:5341/ingest/otlp/v1/logs

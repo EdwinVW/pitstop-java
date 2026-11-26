@@ -1,0 +1,62 @@
+# CustomerManagementAPI - shared settings (the profile files hold the host names).
+spring:
+  application:
+    # The service name: also the OpenTelemetry service.name in Seq.
+    name: CustomerManagementAPI
+  profiles:
+    default: dev
+  datasource:
+    # The URL (host, port, database) is set per profile. Demo secret inline on purpose (backlog B2).
+    username: sa
+    password: 8jkGh47hnDw89H@q8LN2
+  jpa:
+    # No lazy associations, so no need to keep the session open during view rendering
+    # (this also silences Spring Boot's open-in-view warning).
+    open-in-view: false
+    hibernate:
+      # The schema is owned by Flyway (db/migration); Hibernate only checks the mapping against it.
+      ddl-auto: validate
+      naming:
+        # Keep the explicit PascalCase @Table/@Column names (Boot's default would make them snake_case).
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    properties:
+      hibernate:
+        # The schema (Flyway migration) uses nvarchar for strings; map String to nvarchar accordingly.
+        use_nationalized_character_data: true
+
+server:
+  port: 5100
+
+# Health checks: only the health endpoint, on /hc (incl. the database, like AddDbContextCheck).
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health
+      path-mapping:
+        health: hc
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          # OTLP over HTTP (protobuf) to Seq's native ingestion endpoint (the endpoint is set per profile).
+          transport: http
+
+# Swagger: the OpenAPI document and the Swagger UI, with their URLs and labels.
+springdoc:
+  api-docs:
+    path: /swagger/v1/swagger.json
+  swagger-ui:
+    path: /swagger
+    urls:
+      - name: CustomerManagement API - v1
+        url: /swagger/v1/swagger.json
+
+pitstop:
+  rabbitmq-publisher:
+    # host is set per profile; port (5672) and virtual-host (/) use the library defaults.
+    # Demo secret inline on purpose (backlog B2).
+    username: rabbitmquser
+    password: DEBmbwkSrzy9D1T9cJfa
+    exchange: Pitstop

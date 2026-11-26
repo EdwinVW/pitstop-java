@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!--/*
+    Known issue: an unknown job (null) makes this template fail, which shows the error page.
+    The actual times are printed in the general format MM/dd/yyyy HH:mm:ss.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='Planning Details', content=~{::content}, scripts=~{})}">
+<th:block th:fragment="content">
+<h3 id="PageTitle">Workshop Management - details</h3>
+
+<table class="table">
+    <tbody>
+        <tr>
+            <td width="150">Date :</td>
+            <td><b th:text="${#temporals.format(model.date, 'dd-MM-yyyy')}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">Status :</td>
+            <td id="JobStatus"><b th:text="${model.maintenanceJob.status}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">Start time :</td>
+            <td><b th:text="${#temporals.format(model.maintenanceJob.startTime, 'HH:mm')}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">End time :</td>
+            <td><b th:text="${#temporals.format(model.maintenanceJob.endTime, 'HH:mm')}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">Description :</td>
+            <td><b th:text="${model.maintenanceJob.description}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">Vehicle :</td>
+            <td><b><a th:href="@{/vehiclemanagement/details(licenseNumber=${model.maintenanceJob.vehicle.licenseNumber})}" th:text="|${model.maintenanceJob.vehicle.brand} ${model.maintenanceJob.vehicle.type} [${model.maintenanceJob.vehicle.licenseNumber}]|"></a></b></td>
+        </tr>
+        <tr>
+            <td width="150">Owner :</td>
+            <td><b><a th:href="@{/customermanagement/details/{id}(id=${model.maintenanceJob.customer.customerId})}" th:text="|${model.maintenanceJob.customer.name} [${model.maintenanceJob.customer.telephoneNumber}]|"></a></b></td>
+        </tr>
+        <th:block th:if="${model.maintenanceJob.status != 'Planned'}">
+            <tr>
+                <td width="150">Actual Start time :</td>
+                <td><b th:text="${#temporals.format(model.maintenanceJob.actualStartTime, 'MM/dd/yyyy HH:mm:ss')}"></b></td>
+            </tr>
+            <tr>
+                <td width="150">Actual End time :</td>
+                <td><b th:text="${#temporals.format(model.maintenanceJob.actualEndTime, 'MM/dd/yyyy HH:mm:ss')}"></b></td>
+            </tr>
+            <tr>
+                <td width="150">Mechanic notes :</td>
+                <td><b th:text="${model.maintenanceJob.notes}"></b></td>
+            </tr>
+        </th:block>
+    </tbody>
+</table>
+<span><a id="BackButton" class="btn btn-default" th:href="@{/workshopmanagement(planningDate=${#temporals.format(model.date, 'yyyy-MM-dd')})}">Back</a></span>
+    <span th:if="${model.maintenanceJob.status != 'Completed'}"><a id="CompleteButton" class="btn btn-default" th:href="@{/workshopmanagement/finish(planningDate=${#temporals.format(model.date, 'yyyy-MM-dd')},jobId=${model.maintenanceJob.id})}">Complete</a></span>
+</th:block>
+</html>

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>nl.pitstop</groupId>
+    <artifactId>vehicle-management-api</artifactId>
+    <version>1.0.0</version>
+
+    <name>Pitstop VehicleManagementAPI</name>
+    <description>REST API for registering and querying vehicles.</description>
+
+    <properties>
+        <java.version>25</java.version>
+        <!--
+            springdoc is not managed by the Spring Boot BOM, so it is pinned here. 3.2.1 is the release
+            built against spring-boot-starter-parent 4.2.0 (3.2.0 was built against 4.1.x).
+        -->
+        <springdoc.version>3.2.1</springdoc.version>
+        <!--
+            Pinned by hand as well: the OpenTelemetry *instrumentation* artifacts (incl. the Logback
+            appender) are not managed by the Spring Boot BOM (which manages the OpenTelemetry SDK, 1.68.0 in
+            Boot 4.2.0). Instrumentation 2.34.0 is the release built against SDK 1.68.0. Bump it together with
+            Spring Boot: pick the instrumentation release whose opentelemetry-bom version matches the SDK
+            version Boot manages.
+        -->
+        <opentelemetry-instrumentation.version>2.34.0-alpha</opentelemetry-instrumentation.version>
+        <pitstop-infrastructure-messaging.version>1.0.0</pitstop-infrastructure-messaging.version>
+    </properties>
+
+    <dependencies>
+        <!-- Spring MVC (REST controllers) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <!-- AddHealthChecks().AddDbContextCheck(): /hc with a DataSource health indicator -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!-- JPA (ADR-0002: Vehicle uses an ORM) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <!-- Database migrations -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-sqlserver</artifactId>
+        </dependency>
+        <!-- Microsoft.Data.SqlClient -->
+        <dependency>
+            <groupId>com.microsoft.sqlserver</groupId>
+            <artifactId>mssql-jdbc</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- OpenAPI document and Swagger UI -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
+        </dependency>
+        <!-- Pitstop.Infrastructure.Messaging -->
+        <dependency>
+            <groupId>nl.pitstop</groupId>
+            <artifactId>pitstop-infrastructure-messaging</artifactId>
+            <version>${pitstop-infrastructure-messaging.version}</version>
+        </dependency>
+        <!--
+            Logging to Seq over OTLP (ADR-0008). Three artifacts:
+            - spring-boot-opentelemetry: Boot's auto-configuration of the OpenTelemetry SDK, its resource
+              (service.name = spring.application.name) and the OTLP log exporter
+              (management.opentelemetry.logging.export.otlp.*).
+            - opentelemetry-exporter-otlp: the OTLP exporter itself (version from the Boot BOM).
+            - opentelemetry-logback-appender-1.0: turns Logback events into OpenTelemetry log records.
+            We deliberately do NOT use spring-boot-starter-opentelemetry: it also pulls in Micrometer metrics
+            and tracing with OTLP exporters that would push metrics/spans to an OTel collector that Pitstop
+            does not have (and that we would then have to switch off again).
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-opentelemetry</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-exporter-otlp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry.instrumentation</groupId>
+            <artifactId>opentelemetry-logback-appender-1.0</artifactId>
+            <version>${opentelemetry-instrumentation.version}</version>
+        </dependency>
+
+        <!-- Test -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Spring Boot 4 moved the @WebMvcTest slice into its own module. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!--
+                Loads Mockito as a Java agent for the tests. On JDK 21+ Mockito otherwise self-attaches
+                at runtime, which prints a warning that future JDKs will turn into an error.
+                dependency:properties sets the property org.mockito:mockito-core:jar to the jar's path.
+                No @{argLine}: nothing else defines argLine, and an undefined one breaks the forked JVM.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-javaagent:${org.mockito:mockito-core:jar}</argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,34 @@
+# Shared settings of the TimeService (all profiles). Profile-specific settings (host names, the Seq
+# endpoint) live in application-dev.yml and application-prod.yml.
+spring:
+  application:
+    # The service name; also the OpenTelemetry service.name in Seq.
+    name: TimeService
+  profiles:
+    # Local development by default; Docker Compose sets SPRING_PROFILES_ACTIVE=prod.
+    default: dev
+  main:
+    # A worker has no web server to keep the JVM alive (and the worker's scheduler thread is a daemon
+    # thread). Keep it running until it is stopped (SIGTERM / Ctrl+C).
+    keep-alive: true
+
+pitstop:
+  # RabbitMQ publisher settings (the host is set per profile).
+  # Demo credentials inline on purpose (backlog item B2).
+  rabbitmq-publisher:
+    username: rabbitmquser
+    password: DEBmbwkSrzy9D1T9cJfa
+    exchange: Pitstop
+  # How often the worker checks the clock, and how long a "day" lasts. Override them for a quick manual test, e.g. with the
+  # environment variables PITSTOP_TIME_CHECKINTERVAL=2s and PITSTOP_TIME_DAYLENGTH=30s.
+  time:
+    check-interval: 10s
+    day-length: 1d
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          # OTLP over HTTP (protobuf) to Seq's native ingestion endpoint (the endpoint is set per profile).
+          transport: http

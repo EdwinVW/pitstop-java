@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='Offline', content=~{::content}, scripts=~{})}">
+<th:block th:fragment="content">
+<h3 id="PageTitle">Workshop Management - offline</h3>
+<p>Unfortunately the workshop management module is offline at the moment. Try again soon.</p>
+</th:block>
+</html>

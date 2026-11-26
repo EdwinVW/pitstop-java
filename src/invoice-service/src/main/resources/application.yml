@@ -1,0 +1,42 @@
+# Shared settings of the InvoiceService (all profiles). Profile-specific settings (host names, the
+# Seq endpoint) live in application-dev.yml and application-prod.yml.
+spring:
+  application:
+    # The service name; also the OpenTelemetry service.name in Seq.
+    name: InvoiceService
+  profiles:
+    # Local development by default; Docker Compose sets SPRING_PROFILES_ACTIVE=prod.
+    default: dev
+  main:
+    # A worker has no web server to keep the JVM alive. Keep it running until it is stopped
+    # (SIGTERM / Ctrl+C), regardless of whether the RabbitMQ client threads are daemon threads.
+    keep-alive: true
+  datasource:
+    # The URL is set per profile.
+    # Demo credentials inline on purpose (backlog item B2).
+    username: sa
+    password: 8jkGh47hnDw89H@q8LN2
+
+pitstop:
+  # RabbitMQ handler settings (the host is set per profile).
+  # Demo credentials inline on purpose (backlog item B2).
+  rabbitmq-handler:
+    username: rabbitmquser
+    password: DEBmbwkSrzy9D1T9cJfa
+    exchange: Pitstop
+    queue: Invoicing
+    routing-key: ""
+  # E-mail settings (the host is set per profile). user/pwd are passed to the communicator, which
+  # ignores them (known issue Q1).
+  email:
+    port: 25
+    user: mailuser
+    pwd: jeLkT5f2Lmzp7HaqH3c9
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          # OTLP over HTTP (protobuf) to Seq's native ingestion endpoint (the endpoint is set per profile).
+          transport: http

@@ -1,0 +1,14 @@
+# Docker Compose (SPRING_PROFILES_ACTIVE=prod): the container host names.
+pitstop:
+  api-service-locations:
+    customer-management-api: customermanagementapi:5100
+    vehicle-management-api: vehiclemanagementapi:5000
+    workshop-management-api: workshopmanagementapi:5200
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          # Seq listens on port 80 inside the network (5341 is only the host port mapping).
+          endpoint: http://logserver/ingest/otlp/v1/logs

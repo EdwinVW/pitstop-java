@@ -1,0 +1,15 @@
+# Local development (default profile): infrastructure from docker-compose.yml on localhost.
+pitstop:
+  rabbitmq-handler:
+    host: localhost
+  auditlog:
+    # Relative to the working directory, so `mvn spring-boot:run` in auditlog-service/ writes to
+    # auditlog-service/auditlog/ (git-ignored).
+    path: auditlog
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          endpoint: http://localhost:5341/ingest/otlp/v1/logs

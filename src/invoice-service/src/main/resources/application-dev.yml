@@ -1,0 +1,19 @@
+# Local development (default profile): infrastructure from docker-compose.yml on localhost.
+spring:
+  datasource:
+    # SQL Server's host port is 1434 (1433 inside the Compose network).
+    url: jdbc:sqlserver://localhost:1434;databaseName=Invoicing;encrypt=true;trustServerCertificate=true
+
+pitstop:
+  rabbitmq-handler:
+    host: localhost
+  email:
+    # MailDev's SMTP port 25 is mapped 1:1 to the host.
+    host: localhost
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          endpoint: http://localhost:5341/ingest/otlp/v1/logs

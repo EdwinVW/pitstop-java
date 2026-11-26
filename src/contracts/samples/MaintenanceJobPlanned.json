@@ -1,0 +1,18 @@
+{
+  "messageId": "4a6b8c0d-5e7f-4a9b-9c3d-4e5f6a7b8c93",
+  "messageType": "MaintenanceJobPlanned",
+  "jobId": "0b6f1a5e-7c2d-4e8f-9a3b-5d4c6e7f8a9b",
+  "startTime": "2026-11-26T08:00:00",
+  "endTime": "2026-11-26T11:00:00",
+  "customerInfo": {
+    "id": "3f8a1c2e9b7d4e6fa0c5d3b2e1f4a6c7",
+    "name": "Jan Jansen",
+    "telephoneNumber": "+31612345678"
+  },
+  "vehicleInfo": {
+    "licenseNumber": "AB-123-C",
+    "brand": "Volkswagen",
+    "type": "Golf"
+  },
+  "description": "Replace front brake pads"
+}

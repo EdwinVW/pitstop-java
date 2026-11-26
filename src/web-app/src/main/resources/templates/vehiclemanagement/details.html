@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='Vehicle Details', content=~{::content}, scripts=~{})}">
+<th:block th:fragment="content">
+<h3 id="PageTitle">Vehicle Management - details</h3>
+
+<table class="table">
+    <tbody>
+        <tr>
+            <td width="150">License Number :</td>
+            <td><b th:text="${model.vehicle.licenseNumber}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">Brand :</td>
+            <td><b th:text="${model.vehicle.brand}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">Type :</td>
+            <td><b th:text="${model.vehicle.type}"></b></td>
+        </tr>
+        <tr>
+            <td width="150">Owner :</td>
+            <td><b><a th:href="@{/customermanagement/details/{id}(id=${model.vehicle.ownerId})}" th:text="${model.owner}"></a></b></td>
+        </tr>
+    </tbody>
+</table>
+<span><a id="BackButton" class="btn btn-default" th:href="@{/vehiclemanagement}">Back</a></span>
+</th:block>
+</html>

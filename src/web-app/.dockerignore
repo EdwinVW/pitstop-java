@@ -1,0 +1,8 @@
+# Build context = this folder. The image copies package.json, pnpm-lock.yaml, vite.config.js, Assets/, pom.xml
+# and src/; the rest stays out of the context.
+node_modules/
+target/
+# Built inside the image (stage "assets"); a local build must not leak into it.
+src/main/resources/static/dist/
+.idea/
+*.iml

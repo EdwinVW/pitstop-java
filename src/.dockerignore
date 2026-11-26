@@ -1,0 +1,14 @@
+# Keeps the build context small when `src/` is the Docker build context
+# (e.g. for docker/java-sdk-base.Dockerfile).
+.git
+.gitignore
+.containerdata
+**/target
+**/node_modules
+**/.idea
+**/*.iml
+**/.vscode
+**/.DS_Store
+**/test-results
+**/playwright-report
+docs

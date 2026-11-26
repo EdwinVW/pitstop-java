@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!--/*
+    See customermanagement/new.html for the data-val-* attributes, names and ids. The times are shown as "HH:mm",
+    the hidden date in the general format MM/dd/yyyy HH:mm:ss.
+    A business-rule violation (409 from the API) is shown in the alert-danger block (read by the UI test).
+*/-->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{shared/layout :: layout(title='Schedule Maintenance', content=~{::content}, scripts=~{shared/validation-scripts :: scripts})}">
+<th:block th:fragment="content">
+<h3 id="PageTitle">Workshop Management - schedule maintenance</h3>
+
+<div th:if="${!#strings.isEmpty(model.error)}" class="well-sm alert-danger">
+    <label th:text="|Unable to register: ${model.error}|"></label>
+</div>
+
+<form method="post" th:action="@{/workshopmanagement/registermaintenancejob}">
+    <div class="form-group">
+        <label for="StartTime">Start Time</label>
+        <input type="text" class="form-control" th:classappend="${modelState.hasError('StartTime')} ? 'input-validation-error'" data-val="true" data-val-required="The Start Time field is required." id="StartTime" name="StartTime" th:value="${modelState.value('StartTime', #temporals.format(model.startTime, 'HH:mm'))}" />
+        <span th:replace="~{shared/forms :: validationMessage('StartTime')}"></span>
+    </div>
+    <div class="form-group">
+        <label for="EndTime">End Time</label>
+        <input type="text" class="form-control" th:classappend="${modelState.hasError('EndTime')} ? 'input-validation-error'" data-val="true" data-val-required="The End Time field is required." id="EndTime" name="EndTime" th:value="${modelState.value('EndTime', #temporals.format(model.endTime, 'HH:mm'))}" />
+        <span th:replace="~{shared/forms :: validationMessage('EndTime')}"></span>
+    </div>
+    <div class="form-group">
+        <label for="Description">Description</label>
+        <input type="text" class="form-control" th:classappend="${modelState.hasError('Description')} ? 'input-validation-error'" data-val="true" data-val-required="The Description field is required." id="Description" name="Description" th:value="${modelState.value('Description', model.description)}" />
+        <span th:replace="~{shared/forms :: validationMessage('Description')}"></span>
+    </div>
+    <div class="form-group">
+        <label for="SelectedVehicleLicenseNumber">Vehicle</label>
+        <select class="form-control" th:classappend="${modelState.hasError('SelectedVehicleLicenseNumber')} ? 'input-validation-error'" data-val="true" data-val-required="Vehicle is required" id="SelectedVehicleLicenseNumber" name="SelectedVehicleLicenseNumber"><th:block th:each="item : ${model.vehicles}"><option th:selected="${item.value == modelState.value('SelectedVehicleLicenseNumber', model.selectedVehicleLicenseNumber)}" th:value="${item.value}" th:text="${item.text}"></option>
+</th:block></select>
+        <span th:replace="~{shared/forms :: validationMessage('SelectedVehicleLicenseNumber')}"></span>
+    </div>
+    <input type="hidden" th:classappend="${modelState.hasError('Date')} ? 'input-validation-error'" data-val="true" data-val-required="The Date field is required." id="Date" name="Date" th:value="${modelState.value('Date', #temporals.format(model.date, 'MM/dd/yyyy HH:mm:ss'))}" />
+    <span><button id="SubmitButton" type="submit" class="btn btn-default">Register</button></span>
+    <span><a id="CancelButton" class="btn btn-default" th:href="@{/workshopmanagement(planningDate=${#temporals.format(model.date, 'yyyy-MM-dd')})}">Cancel</a></span>
+</form>
+</th:block>
+</html>

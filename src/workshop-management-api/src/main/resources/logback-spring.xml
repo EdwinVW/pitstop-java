@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Logging setup of the Pitstop services (ADR-0008): Spring Boot's console output, plus the
+    OpenTelemetry appender, which hands every event to the OpenTelemetry SDK; Spring Boot exports them
+    over OTLP to Seq (management.opentelemetry.logging.export.otlp.endpoint).
+
+    The appender only works after OpenTelemetryAppender.install(openTelemetry) has been called
+    (see OpenTelemetryAppenderInstaller). Events logged before that are buffered and sent afterwards.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <appender name="OTEL" class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
+        <!-- SLF4J fluent API key/value pairs (log.atInfo().addKeyValue("MessageType", ...)) become log
+             record attributes, i.e. queryable properties in Seq. "*" = all keys. This is the successor of
+             captureKeyValuePairAttributes=true, which is deprecated (instrumentation 2.34.0 logs a deprecation
+             warning at startup for it). -->
+        <keyValuePairAttributesIncluded>*</keyValuePairAttributesIncluded>
+    </appender>
+
+    <!-- The OpenTelemetry SDK logs its own problems (e.g. "Failed to export logs" while Seq is down).
+         Send those to the console only: exporting them through the exporter that is failing would only
+         add to the queue of undeliverable events. -->
+    <logger name="io.opentelemetry" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+    </logger>
+
+    <!-- Minimum log level: INFO. -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="OTEL"/>
+    </root>
+</configuration>

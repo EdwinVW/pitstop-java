@@ -1,0 +1,14 @@
+# Local development (default profile): infrastructure from docker-compose.yml on localhost.
+# The day length stays the default 1d here: a shorter day would make the NotificationService and the
+# InvoiceService (which may be running too) send reminders and invoices on every "day". For a quick test,
+# shorten it per run instead, e.g. mvn spring-boot:run -Dspring-boot.run.arguments="--pitstop.time.day-length=1m".
+pitstop:
+  rabbitmq-publisher:
+    host: localhost
+
+management:
+  opentelemetry:
+    logging:
+      export:
+        otlp:
+          endpoint: http://localhost:5341/ingest/otlp/v1/logs
