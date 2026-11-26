@@ -67,7 +67,7 @@ class InvoiceWorkerOutputTests {
     }
 
     @Test
-    void dayHasPassed_RendersTheGoldenMailBodies_Q28() throws IOException {
+    void dayHasPassed_RendersTheGoldenMailBodies() throws IOException {
         // arrange
         when(repoMock.getMaintenanceJobsToBeInvoiced()).thenReturn(goldenJobs());
         when(repoMock.getCustomer(goldenCustomer1().customerId())).thenReturn(goldenCustomer1());
@@ -77,8 +77,8 @@ class InvoiceWorkerOutputTests {
         // act
         sut.handleMessage("DayHasPassed", dayHasPassedJson);
 
-        // assert: byte-for-byte the golden HTML (incl. <htm>, <image>, the wrong closing-tag order, null customer
-        // fields as empty lines, the non-ASCII name and the unencoded "<b>&</b>" from the job description)
+        // assert: byte-for-byte the golden HTML (incl. null customer fields as empty lines, the non-ASCII name
+        // and the HTML-encoded "<b>&</b>" from the job description)
         ArgumentCaptor<MailMessage> mails = ArgumentCaptor.forClass(MailMessage.class);
         verify(emailMock, times(2)).sendEmail(mails.capture());
         assertThat(mails.getAllValues().get(0).body()).isEqualTo(golden("invoice-body-1.html"));
@@ -144,6 +144,44 @@ class InvoiceWorkerOutputTests {
         assertThat(invoice2.invoiceId()).isEqualTo("20261126135000-b2c4");
         assertThat(invoice2.amount()).isEqualTo(new BigDecimal("27.75"));
         assertThat(invoice2.jobIds()).isEqualTo("55555555-5555-5555-5555-555555555555");
+        // the specification is stored as HTML, so the job description is stored encoded
+        assertThat(invoice2.specification()).isEqualTo("26-11-2026 : Oil change &lt;b&gt;&amp;&lt;/b&gt; check on vehicle "
+                + "with license 12-XYZ-3 - Duration: 1.5 hour - Amount: &euro; 27.75\n");
+    }
+
+    @Test
+    void dayHasPassed_HtmlCharactersInCustomerData_AreEncodedInTheMailBodyButNotInTheSubject() {
+        // arrange: HTML characters in every customer field and in the first 4 characters of the customer id
+        Customer customer = new CustomerBuilder()
+                .withCustomerId("<&>'9b7d4e6fa0c5d3b2e1f4a6c7")
+                .withName("Jan & \"Zonen\"")
+                .withAddress("<script>alert(1)</script>")
+                .withPostalCode("1234 <AB>")
+                .withCity("'s-Hertogenbosch")
+                .build();
+        MaintenanceJob job = new MaintenanceJobBuilder().withCustomerId(customer.customerId())
+                .withLicenseNumber("AB-<1>-C").build();
+        when(repoMock.getMaintenanceJobsToBeInvoiced()).thenReturn(List.of(job));
+        when(repoMock.getCustomer(customer.customerId())).thenReturn(customer);
+
+        // act
+        workerAt(GOLDEN_NOW).handleMessage("DayHasPassed", dayHasPassedJson);
+
+        // assert
+        ArgumentCaptor<MailMessage> mail = ArgumentCaptor.forClass(MailMessage.class);
+        verify(emailMock).sendEmail(mail.capture());
+        String body = mail.getValue().body();
+        assertThat(body)
+                .contains("\nJan &amp; &quot;Zonen&quot;<br/>\n")
+                .contains("\n&lt;script&gt;alert(1)&lt;/script&gt;<br/>\n")
+                .contains("\n1234 &lt;AB&gt;<br/>\n")
+                .contains("\n&#39;s-Hertogenbosch<br/>\n")
+                .contains("Dear Jan &amp; &quot;Zonen&quot;,<br/><br/>")
+                .contains("with license AB-&lt;1&gt;-C - ")
+                .contains(": 20261126135000-&lt;&amp;&gt;&#39;<br/>")
+                .doesNotContain("<script>", "<&>", "<1>");
+        // the subject is plain text (not HTML), so the invoice id is not encoded there
+        assertThat(mail.getValue().subject()).isEqualTo("Pitstop Garage Invoice #20261126135000-<&>'");
     }
 
     @Test

@@ -33,7 +33,7 @@ class SmtpEmailCommunicatorTests {
     @Test
     void createMimeMessage_AsciiHtmlBody_HasTheExpectedStructure() throws Exception {
         // act
-        MimeMessage mime = roundTrip(sut.createMimeMessage(message("<htm>\nJan Jansen<br/>\n</htm></body>\n")));
+        MimeMessage mime = roundTrip(sut.createMimeMessage(message("<html><body>\nJan Jansen<br/>\n</body></html>\n")));
 
         // assert
         assertThat(mime.getFrom()[0].toString()).isEqualTo("invoicing@pitstop.nl");
@@ -59,7 +59,7 @@ class SmtpEmailCommunicatorTests {
     @Test
     void createMimeMessage_AsciiHtmlBody_KeepsTheBareLineFeedsOnTheWire() throws Exception {
         // arrange: the body has bare "\n" line endings (AppendLine on Linux)
-        String html = "<htm><body style='width: 1150px;'>\n<image src='cid:banner.jpg'>\n</htm></body>\n";
+        String html = "<html><body style='width: 1150px;'>\n<img src='cid:banner.jpg' alt='Pitstop Garage'>\n</body></html>\n";
 
         // act
         MimeMessage parsed = roundTrip(sut.createMimeMessage(message(html)));
@@ -95,7 +95,7 @@ class SmtpEmailCommunicatorTests {
         SmtpEmailCommunicator unreachable = new SmtpEmailCommunicator("localhost", freePort, "mailuser", "secret");
 
         // act + assert: no exception reaches the worker (and "sent" is logged anyway)
-        assertThatCode(() -> unreachable.sendEmail(message("<htm></htm></body>\n"))).doesNotThrowAnyException();
+        assertThatCode(() -> unreachable.sendEmail(message("<html><body></body></html>\n"))).doesNotThrowAnyException();
     }
 
     @Test

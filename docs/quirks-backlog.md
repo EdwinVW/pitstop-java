@@ -50,7 +50,7 @@ All .NET paths are relative to the root of the original .NET repository (`src/..
 | [Q25](#q25-messaging-configuration-uses-shared-static-fields) | Messaging configuration uses shared static fields | not ported | 0 |
 | [Q26](#q26-invoice-amount-column-overflows-at-1000) | Invoice `Amount` column overflows at € 1000 | ported | 8 |
 | [Q27](#q27-invoice-is-mailed-before-it-is-stored-without-a-transaction) | Invoice is mailed before it is stored, without a transaction | ported | 8 |
-| [Q28](#q28-malformed-invoice-html) | Malformed invoice HTML | ported | 8 |
+| [Q28](#q28-malformed-invoice-html) | Malformed invoice HTML | fixed in Java (2026-11-26) | 8 |
 | [Q29](#q29-auditlogservice-reads-the-clock-twice-per-message) | AuditlogService reads the clock twice per message (midnight race) | fixed in Java (2026-11-26) | 1 |
 | [Q30](#q30-json-property-names-are-matched-case-sensitively) | Inbound JSON property names: case-insensitive (Newtonsoft) vs case-sensitive (Jackson) | platform difference | 3, 4, 6 |
 | [Q31](#q31-skipped-adding-vehicle-goes-to-the-console-only) | EventHandler: "Skipped adding vehicle" goes to the console only | fixed in Java | 5 |
@@ -75,7 +75,7 @@ All .NET paths are relative to the root of the original .NET repository (`src/..
 | [Q50](#q50-a-job-can-be-planned-on-another-day-than-its-planning) | A job can be planned on another day than its planning | ported | 6 |
 | [Q51](#q51-eventdata-in-a-non-unicode-text-column) | `EventData` in a non-Unicode `text` column mangles non-code-page characters | ported | 6 |
 | [Q52](#q52-an-unknown-customer-blocks-invoicing-every-day) | InvoiceService: an unknown customer blocks invoicing, every day | ported | 8 |
-| [Q53](#q53-invoice-html-is-not-encoded) | Customer and job data are put into the invoice HTML without encoding | ported | 8 |
+| [Q53](#q53-invoice-html-is-not-encoded) | Customer and job data are put into the invoice HTML without encoding | fixed in Java (2026-11-26) | 8 |
 | [Q54](#q54-invoice-prints-the-raw-duration) | Invoice specification prints the raw `double` duration | ported | 8 |
 | [Q55](#q55-banner-is-sent-as-applicationoctet-stream) | Invoice banner is sent as `application/octet-stream` | ported | 8 |
 | [Q56](#q56-plan-job-api-errors-other-than-409-are-swallowed) | WebApp, plan job: every API error except 409 is swallowed and the day is shown | ported | 9 |
@@ -161,7 +161,7 @@ Not a quirk, but worth knowing when the .NET WebApp is used as a reference: it c
   - Afternoon invoices get the 24-hour time in their id: at 13:50:00 the id is `20261126135000-3f8a` (was `20261126015000-3f8a`, the .NET value). The id appears in the mail subject ("Pitstop Garage Invoice #..."), in the mail body ("Invoice reference") and as the `InvoiceId` primary key. The format and length are otherwise unchanged; existing rows are not touched.
   - A customer id shorter than 4 characters (e.g. `abc`) no longer aborts the `DayHasPassed` run: the invoice gets the id `...-abc` and is mailed and stored. (Was an exception, caught and acked, Q14: no customer was invoiced.)
   - **Remaining risk (accepted):** the id is still not collision-free. One `DayHasPassed` run invoices all customers in a loop, usually within the same second, so two customers whose ids share the first 4 characters get the same id, and the second insert fails after its mail was sent (Q27). With 32-hex-character ids from the WebApp the chance per pair is 1 in 65,536.
-  - Golden files (`src/test/resources/golden/invoice-body-*.html`) regenerated: only the two "Invoice reference" lines changed. Since Q7 and Q28 share these files, they no longer equal the .NET output on those lines.
+  - Golden files (`src/test/resources/golden/invoice-body-*.html`) regenerated: only the two "Invoice reference" lines changed. Since Q7 and Q28 share these files, they no longer equal the .NET output on those lines (and, since the Q28 fix, on the opening and closing lines either).
   - Tests (`InvoiceWorkerOutputTests`): `invoiceId_UsesTwentyFourHourClockAndFirst4CharactersOfCustomerId` (01:05:09 → `20261126010509-3f8a`, 13:05:09 → `20261126130509-3f8a`) and `dayHasPassed_CustomerIdShorterThan4Characters_UsesTheWholeCustomerIdInTheInvoiceId`; they replace the two `_Q7` tests.
 - **Fix (.NET):** Use `HH`, and take `customerId.Substring(0, Math.Min(4, customerId.Length))`. For a collision-free id, use a sequence or UUID.
 
@@ -323,8 +323,12 @@ Not a quirk, but worth knowing when the .NET WebApp is used as a reference: it c
 
 - **Description:** The invoice mail body starts with `<htm><body ...>`, uses `<image src='cid:banner.jpg'>` instead of `<img>`, and ends with `</htm></body>` (wrong tag name and wrong nesting order). Mail clients render it anyway.
 - **.NET:** `src/InvoiceService/InvoiceWorker.cs` (`SendInvoice`).
-- **Java status:** ported (Phase 8), **verified byte-for-byte** against the real .NET worker with golden files (including null address lines, a non-ASCII name and HTML in a description; see [conventions: golden files](conventions.md#14-golden-files-for-byte-exact-output)), and live in MailDev (the decoded `html` of a Java mail equals that of a .NET-sent mail with the same data, apart from the time-dependent invoice id). Since the Q7 fix (2026-11-26), the invoice id in the golden files uses the 24-hour clock, so those two lines differ from the .NET output; the HTML structure is unchanged. See also Q53 (no HTML encoding).
-- **Fix:** Generate valid HTML (`<html><body>...<img ...>...</body></html>`), ideally from a template.
+- **Java status:** fixed in Java (2026-11-26), tags only (architect's choice; the alternatives were a full HTML5 document with doctype and `<head>`, a template file with hand-written encoding, or a Thymeleaf template, the last two also fixing Q53). Phase 8 first ported it, **verified byte-for-byte** against the real .NET worker with golden files (including null address lines, a non-ASCII name and HTML in a description; see [conventions: golden files](conventions.md#14-golden-files-for-byte-exact-output)) and live in MailDev. Now `InvoiceWorker.sendInvoice` opens the body with `<html><body ...>`, shows the banner with `<img src='cid:banner.jpg' alt='Pitstop Garage'>`, and closes with `</body></html>`. Everything else is still the same StringBuilder code.
+- **Behavior change:**
+  - The mail body differs from the .NET body on three lines: the first (`<html>` instead of `<htm>`), the second (`<img ... alt='Pitstop Garage'>` instead of `<image ...>`; the `alt` text shows when a mail client blocks images) and the last (`</body></html>`). The rest of the body, the subject, the banner attachment (`cid:banner.jpg`) and the MIME structure are unchanged. No visible change expected: mail clients rendered the old markup too. (The invoice id lines already differ since the Q7 fix.)
+  - Still no doctype or `<head>`. (Values are HTML-encoded since the Q53 fix.)
+  - Golden files (`src/test/resources/golden/invoice-body-*.html`) regenerated: only those three lines changed. Test: `dayHasPassed_RendersTheGoldenMailBodies` (`InvoiceWorkerOutputTests`; was `..._Q28`). The sample bodies in `SmtpEmailCommunicatorTests` use valid HTML now too (they are opaque input for the communicator).
+- **Fix (.NET):** In `SendInvoice`, write `<html>`, `<img src='cid:banner.jpg' alt='Pitstop Garage'>` and `</body></html>`.
 
 ---
 
@@ -532,8 +536,16 @@ Not a quirk, but worth knowing when the .NET WebApp is used as a reference: it c
 - **Found in:** Phase 8.
 - **Description:** The customer's name and address and the job's description and license number are inserted into the invoice HTML as is, so `<`, `>` or `&` in, for example, a description changes the markup: HTML injection into a mail that goes to the printing company.
 - **.NET:** `src/InvoiceService/InvoiceWorker.cs` (`SendInvoice`).
-- **Java status:** ported (covered by the golden-file test with the description `Oil change <b>&</b> check`).
-- **Fix:** HTML-encode all inserted values (part of the Q28 fix; a template engine does it).
+- **Java status:** fixed in Java (2026-11-26). Phase 8 first ported it (pinned by the golden-file test with the description `Oil change <b>&</b> check`). Now every value inserted into the invoice HTML is encoded with `HtmlEncoder.encode` (a hand-written class of about 10 lines: Spring's `HtmlUtils` is in spring-web, which the InvoiceService does not use). It replaces `& < > " '` with `&amp; &lt; &gt; &quot; &#39;`, keeps everything else (including non-ASCII, the body is UTF-8) and turns `null` into an empty string, as before. Where (architect's choice):
+  - Customer name, address, postal code, city and the invoice id: when the mail body is built (`InvoiceWorker.sendInvoice`).
+  - Job description and license number: when the specification lines are built, so the stored `Invoice.Specification` is consistently HTML (it already contained `&euro;`). The alternative, encoding only in the mail and storing the raw text, was declined: the stored line would stay a mix of raw text and HTML.
+- **Behavior change:**
+  - Mail body: `<`, `>`, `&`, `"` and `'` in customer or job data show up as text instead of changing the markup (e.g. `Oil change &lt;b&gt;&amp;&lt;/b&gt; check`, rendered as "Oil change <b>&</b> check"). An apostrophe, as in `'s-Hertogenbosch`, is now `&#39;s-Hertogenbosch` in the source; it renders the same.
+  - Database: new invoices store the encoded description and license number in `Invoice.Specification`. Existing rows are not touched, so older rows can still contain raw text.
+  - Mail subject: unchanged and not encoded, because it is plain text (MIME-encoded by the mail library), not HTML.
+  - Golden file `invoice-body-2.html` regenerated: only the `Oil change ...` line changed.
+  - Tests: `HtmlEncoderTest`; in `InvoiceWorkerOutputTests`, `dayHasPassed_HtmlCharactersInCustomerData_AreEncodedInTheMailBodyButNotInTheSubject` (new), the stored specification in `dayHasPassed_StoresTheExpectedInvoices`, and the golden-file test.
+- **Fix (.NET):** `WebUtility.HtmlEncode` (or `HtmlEncoder.Default.Encode`) on every inserted value; for the job data, when the specification is built.
 
 ### Q54: Invoice prints the raw duration
 

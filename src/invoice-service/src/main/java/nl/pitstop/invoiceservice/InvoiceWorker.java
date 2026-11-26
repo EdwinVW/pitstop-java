@@ -12,7 +12,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
 import nl.pitstop.infrastructure.messaging.MessageHandler;
@@ -190,8 +189,8 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
                 // (banker's rounding), not HALF_UP: 3.25 h gives 60.125, which becomes 60.12.
                 BigDecimal amount = toDecimal(totalHours).multiply(HOURLY_RATE).setScale(2, RoundingMode.HALF_EVEN);
                 totalAmount = totalAmount.add(amount);
-                appendLine(specification, job.endTime().format(DATE_FORMAT) + " : " + text(job.description())
-                        + " on vehicle with license " + text(job.licenseNumber())
+                appendLine(specification, job.endTime().format(DATE_FORMAT) + " : " + html(job.description())
+                        + " on vehicle with license " + html(job.licenseNumber())
                         + " - Duration: " + formatDouble(totalHours) + " hour - Amount: &euro; " + amount.toPlainString());
             }
             Invoice invoice = new Invoice(invoiceId, invoiceDay, invoiceCustomerId, totalAmount,
@@ -217,13 +216,14 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
     }
 
     private void sendInvoice(Customer customer, Invoice invoice) {
-        // Known issue (Q28): the HTML contains <htm>, <image> and wrongly nested closing tags, and customer
-        // and job data are inserted without HTML encoding. The golden-file tests pin the exact output.
+        // Every inserted value is HTML-encoded: the customer data and the invoice id here, the job data when
+        // the specification lines are built (they are stored as HTML too). The golden-file tests pin the
+        // exact output.
         StringBuilder body = new StringBuilder();
 
         // top banner
-        appendLine(body, "<htm><body style='width: 1150px; font-family: Arial;'>");
-        appendLine(body, "<image src='cid:banner.jpg'>");
+        appendLine(body, "<html><body style='width: 1150px; font-family: Arial;'>");
+        appendLine(body, "<img src='cid:banner.jpg' alt='Pitstop Garage'>");
 
         appendLine(body, "<table style='width: 100%; border: 0px; font-size: 25pt;'><tr>");
         appendLine(body, "<td>PITSTOP GARAGE</td>");
@@ -243,7 +243,7 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
         appendLine(body, "</td>");
 
         appendLine(body, "<td valign='top'>");
-        appendLine(body, ": " + invoice.invoiceId() + "<br/>");
+        appendLine(body, ": " + html(invoice.invoiceId()) + "<br/>");
         appendLine(body, ": " + invoice.invoiceDate().format(DATE_FORMAT) + "<br/>");
         appendLine(body, ": &euro; " + invoice.amount().toPlainString() + "<br/>");
         appendLine(body, ": " + invoice.invoiceDate().plusDays(30).format(DATE_FORMAT) + "<br/>");
@@ -254,10 +254,10 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
         appendLine(body, "</td>");
 
         appendLine(body, "<td valign='top'>");
-        appendLine(body, text(customer.name()) + "<br/>");
-        appendLine(body, text(customer.address()) + "<br/>");
-        appendLine(body, text(customer.postalCode()) + "<br/>");
-        appendLine(body, text(customer.city()) + "<br/>");
+        appendLine(body, html(customer.name()) + "<br/>");
+        appendLine(body, html(customer.address()) + "<br/>");
+        appendLine(body, html(customer.postalCode()) + "<br/>");
+        appendLine(body, html(customer.city()) + "<br/>");
         appendLine(body, "</td>");
 
         appendLine(body, "</tr></table>");
@@ -265,7 +265,7 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
         appendLine(body, "<hr><br/>");
 
         // body
-        appendLine(body, "Dear " + text(customer.name()) + ",<br/><br/>");
+        appendLine(body, "Dear " + html(customer.name()) + ",<br/><br/>");
         appendLine(body, "Hereby we send you an invoice for maintenance we executed on your vehicle(s):<br/>");
 
         appendLine(body, "<ol>");
@@ -297,7 +297,7 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
         appendLine(body, ": ING<br/>");
         appendLine(body, ": Pitstop Garage<br/>");
         appendLine(body, ": NL20INGB0001234567<br/>");
-        appendLine(body, ": " + invoice.invoiceId() + "<br/>");
+        appendLine(body, ": " + html(invoice.invoiceId()) + "<br/>");
         appendLine(body, "</td>");
 
         appendLine(body, "</tr></table><br/>");
@@ -306,7 +306,7 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
         appendLine(body, "Greetings,<br/><br/>");
         appendLine(body, "The PitStop crew<br/>");
 
-        appendLine(body, "</htm></body>");
+        appendLine(body, "</body></html>");
 
         // The banner is read here, so a missing banner fails in the worker, not in the communicator
         // (see Attachment).
@@ -351,9 +351,9 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
         return new BigDecimal(Double.toString(value)).stripTrailingZeros().toPlainString();
     }
 
-    /** A missing value prints as an empty string; plain concatenation would print "null". */
-    private static String text(String value) {
-        return Objects.toString(value, "");
+    /** The value HTML-encoded; a missing value prints as an empty string (plain concatenation would print "null"). */
+    private static String html(String value) {
+        return HtmlEncoder.encode(value);
     }
 
     /**
