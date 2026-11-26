@@ -102,7 +102,7 @@ Unit tests live in the service itself (`src/test/java`).
 ## 5. Configuration
 
 - **Profiles** per environment:
-  - `application.yml` sets `spring.application.name` to the **service name** (e.g. `CustomerManagementAPI`), which is also the `service.name` in Seq, and `spring.profiles.default: dev`. Note that the EventHandler logs as `WorkshopManagementEventhandler` (lowercase "h", known issue Q33).
+  - `application.yml` sets `spring.application.name` to the **service name** (e.g. `CustomerManagementAPI`), which is also the `service.name` in Seq, and `spring.profiles.default: dev`.
   - Workers (no web server) also set `spring.main.keep-alive: true`.
   - `application-dev.yml`: localhost, SQL Server on port **1434**, Seq on `localhost:5341`.
   - `application-prod.yml`: the Compose host names `sqlserver` (port 1433), `rabbitmq` and `logserver`.

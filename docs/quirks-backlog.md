@@ -55,7 +55,7 @@ All .NET paths are relative to the root of the original .NET repository (`src/..
 | [Q30](#q30-json-property-names-are-matched-case-sensitively) | Inbound JSON property names: case-insensitive (Newtonsoft) vs case-sensitive (Jackson) | platform difference | 3, 4, 6 |
 | [Q31](#q31-skipped-adding-vehicle-goes-to-the-console-only) | EventHandler: "Skipped adding vehicle" goes to the console only | fixed in Java | 5 |
 | [Q32](#q32-maintenancejobfinished-handler-logs-skipped-adding) | EventHandler: the `MaintenanceJobFinished` handler logs "Skipped adding maintenance job" | ported | 5 |
-| [Q33](#q33-eventhandler-logs-as-workshopmanagementeventhandler) | EventHandler logs as `WorkshopManagementEventhandler` (lowercase "h") | ported | 5 |
+| [Q33](#q33-eventhandler-logs-as-workshopmanagementeventhandler) | EventHandler logs as `WorkshopManagementEventhandler` (lowercase "h") | fixed in Java (2026-11-26) | 5 |
 | [Q34](#q34-aggregaterootisreplaying-is-dead-code) | `AggregateRoot.IsReplaying` is set but never read | not ported | 6 |
 | [Q35](#q35-parallel-jobs-rule-fires-at-3-but-says-more-than-3) | Parallel-jobs rule fires at 3 jobs, but says "more than 3" | ported | 6 |
 | [Q36](#q36-license-number-regex-follows-net-semantics) | License-number regex follows .NET semantics (Unicode `\d`, `$` before a final `\n`) | ported | 4, 6 |
@@ -372,8 +372,9 @@ Not a quirk, but worth knowing when the .NET WebApp is used as a reference: it c
 - **Found in:** Phase 5.
 - **Description:** The Serilog `Application` property of the EventHandler is `WorkshopManagementEventhandler` (lowercase "h"), unlike its project and assembly name `WorkshopManagementEventHandler`. All other services use their project name.
 - **.NET:** `src/WorkshopManagementEventHandler/appsettings.Development.json`, `appsettings.Production.json` (`Serilog:Properties:Application`).
-- **Java status:** ported: `spring.application.name: WorkshopManagementEventhandler`, so `service.name` in Seq is identical to the .NET `Application`.
-- **Fix:** Rename to `WorkshopManagementEventHandler` in both versions (and in saved Seq queries).
+- **Java status:** fixed in Java (2026-11-26). Phase 5 first ported it (`spring.application.name: WorkshopManagementEventhandler`, so `service.name` in Seq was identical to the .NET `Application`). Now `spring.application.name` in the EventHandler's `application.yml` is `WorkshopManagementEventHandler`, the project name, like all other services.
+- **Behavior change:** the EventHandler's logs arrive in Seq with `service.name = WorkshopManagementEventHandler`. Seq's property comparisons with `=` are case-sensitive, so a saved query or signal on `service.name = 'WorkshopManagementEventhandler'` no longer matches; update it (or use `ci` for a case-insensitive match). The Java and .NET EventHandlers now log under different names. Docs updated: [conventions](conventions.md) (§5), [ADR 0008](adr/0008-seq-for-centralized-logging.md) and `src/README.md`. Test: `ApplicationConfigurationTest`.
+- **Fix (.NET):** Set `Serilog:Properties:Application` to `WorkshopManagementEventHandler` in `src/WorkshopManagementEventHandler/appsettings.Development.json` and `appsettings.Production.json` (and update saved Seq queries).
 
 ### Q34: AggregateRoot.IsReplaying is dead code
 

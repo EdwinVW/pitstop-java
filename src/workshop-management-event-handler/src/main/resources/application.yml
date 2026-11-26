@@ -2,9 +2,8 @@
 # names, the Seq endpoint) live in application-dev.yml and application-prod.yml.
 spring:
   application:
-    # Known issue (Q33): the service name has a lowercase "h" ("WorkshopManagementEventhandler", unlike
-    # the project name WorkshopManagementEventHandler). It is also the OpenTelemetry service.name in Seq.
-    name: WorkshopManagementEventhandler
+    # The service name, also the OpenTelemetry service.name in Seq.
+    name: WorkshopManagementEventHandler
   profiles:
     # Local development by default; Docker Compose sets SPRING_PROFILES_ACTIVE=prod.
     default: dev
