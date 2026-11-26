@@ -1,6 +1,6 @@
 # Coding conventions
 
-The practical rules for everyone who works on a Pitstop service. They follow from the decisions in the [ADRs](adr/) (mainly [ADR-0003](adr/0003-java-as-implementation-platform.md), [ADR-0008](adr/0008-seq-for-centralized-logging.md) and [ADR-0010](adr/0010-message-wire-format.md)). Known issues are listed, with a suggested fix, in the [known-issues backlog](quirks-backlog.md).
+The practical rules for everyone who works on a Pitstop service. They follow from the decisions in the [ADRs](adr/) (mainly [ADR-0003](adr/0003-java-as-implementation-platform.md), [ADR-0008](adr/0008-seq-for-centralized-logging.md) and [ADR-0010](adr/0010-message-wire-format.md)).
 
 ## Contents
 
@@ -118,7 +118,7 @@ Unit tests live in the service itself (`src/test/java`).
   ```
 - **Environment variables** override settings through Spring's relaxed binding: dots become underscores, dashes are removed, all uppercase. `PITSTOP_RABBITMQPUBLISHER_HOST` sets `pitstop.rabbitmq-publisher.host`.
 - **Database names**: `CustomerManagement`, `VehicleManagement`, `WorkshopManagement`, `WorkshopManagementEventStore`, `Notification`, `Invoicing`.
-- **Secrets**: the demo credentials (SA password, `rabbitmquser`) stay inline in the config files and in `docker-compose.yml`, on purpose for the demo. Externalizing them is backlog item B2.
+- **Secrets**: the demo credentials (SA password, `rabbitmquser`) stay inline in the config files and in `docker-compose.yml`, on purpose for the demo. They are not externalized yet.
 
 ## 6. Database access
 
@@ -134,7 +134,7 @@ Unit tests live in the service itself (`src/test/java`).
   - **Look up by a client-assigned key with a derived `findBy<Key>` query, not `findById`**, whenever the entity is returned to the client: `Optional<Customer> findByCustomerId(String customerId)`. SQL Server compares case-insensitively, and `findById` (`EntityManager.find`) fills the key of the returned entity with the *requested* value, so `GET .../3F8A...` would echo `3F8A...` instead of the stored `3f8a...`. A derived query reads the key from the row.
   - **Use `saveAndFlush`** where a key violation must be handled inside a `try`: the flush runs the SQL in the repository call, so a key violation arrives as `DataIntegrityViolationException` inside the `try` (and not later, at commit).
   - Workers wrap each message's database work in one transaction (`TransactionOperations.executeWithoutResult`).
-- **More than one DataSource** (the WorkshopManagementAPI: event store + read model): Boot auto-configures only one, so build them yourself from a settings record per connection with `url`, `username` and `password` (a JDBC URL does not carry credentials), under `pitstop.connection-strings.<name>.*`. The URL goes in the profile files, the credentials in `application.yml` (B2). The environment variables follow relaxed binding: `PITSTOP_CONNECTIONSTRINGS_EVENTSTORE_URL`, `PITSTOP_CONNECTIONSTRINGS_WORKSHOPMANAGEMENT_URL`, plus `_USERNAME` / `_PASSWORD`. Give each `HikariDataSource` a pool name, inject them with `@Qualifier`, and create a `JdbcClient` per repository; with two DataSources and none `@Primary`, Boot's single-DataSource auto-configurations back off, and the health endpoint checks both.
+- **More than one DataSource** (the WorkshopManagementAPI: event store + read model): Boot auto-configures only one, so build them yourself from a settings record per connection with `url`, `username` and `password` (a JDBC URL does not carry credentials), under `pitstop.connection-strings.<name>.*`. The URL goes in the profile files, the credentials in `application.yml`. The environment variables follow relaxed binding: `PITSTOP_CONNECTIONSTRINGS_EVENTSTORE_URL`, `PITSTOP_CONNECTIONSTRINGS_WORKSHOPMANAGEMENT_URL`, plus `_USERNAME` / `_PASSWORD`. Give each `HikariDataSource` a pool name, inject them with `@Qualifier`, and create a `JdbcClient` per repository; with two DataSources and none `@Primary`, Boot's single-DataSource auto-configurations back off, and the health endpoint checks both.
 - **`JdbcClient` services** (WorkshopManagementAPI, Invoice, Notification): create the database and tables in code, with retry. SQL uses `:Name` parameters, bound explicitly with `.param("Name", value)`.
 
 ## 7. Health checks
@@ -198,7 +198,7 @@ Spring Boot 4 uses **Jackson 3**:
   ```
 - **Comments where it counts**: explain choices, and mark known issues. Every known issue gets a comment with its backlog id:
   ```java
-  // Known issue (Q27): the invoice is mailed first and stored afterwards, without a transaction.
+  // Known issue: the invoice is mailed first and stored afterwards, without a transaction.
   ```
 - **SOLID, but not at all cost**: when a principle is broken on purpose, say why in a comment.
 - **No Lombok, no MapStruct**, and no other libraries outside the approved list in ADR-0003 without asking first.
@@ -209,7 +209,7 @@ Spring Boot 4 uses **Jackson 3**:
 
 - **Routes are lowercase**: `/api/customers`, `/api/vehicles`, `/api/workshopplanning`, `/api/refdata`. Spring MVC matching is **case-sensitive**, so map exactly the lowercase form the WebApp calls.
 - **The WebApp's MVC routes are lowercase too** (`/customermanagement/details/{id}`), and so are the links it generates. Query-string and form-field names are matched case-sensitively, so use the exact names the pages send (`planningDate`, `Customer.Name`).
-- Status codes: 201 + `Location` header, 404, and 409 with `{ "errorMessage": ... }`; some error paths still return a 500 (listed in the known-issues backlog).
+- Status codes: 201 + `Location` header, 404, and 409 with `{ "errorMessage": ... }`; some error paths still return a 500.
 - Swagger UI at `/swagger` (springdoc), static `index.html` at `/`.
 
 ## 12. Dockerfile pattern

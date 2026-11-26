@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Tests for the license-number check of {@link VehiclesController} (known issue Q36): they pin how
+ * Tests for the license-number check of {@link VehiclesController} (known issue): they pin how
  * lenient the pattern with its flags is, including the Unicode and line-terminator edge cases. Non-ASCII characters are built from their code
  * points ({@link #cp}), so the test source stays plain ASCII.
  */

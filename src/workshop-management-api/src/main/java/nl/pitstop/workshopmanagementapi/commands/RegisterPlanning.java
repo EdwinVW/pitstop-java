@@ -8,7 +8,7 @@ import nl.pitstop.infrastructure.messaging.Command;
 /**
  * Register the planning of a day.
  *
- * <p>Known issue (Q6): the command exists, but no endpoint accepts it: a planning is created
+ * <p>Known issue: the command exists, but no endpoint accepts it: a planning is created
  * implicitly when the first job of a day is planned.
  */
 public record RegisterPlanning(UUID messageId, String messageType, LocalDateTime planningDate) implements Command {

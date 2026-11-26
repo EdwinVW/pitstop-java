@@ -30,7 +30,7 @@ public interface WorkshopManagementApi {
     MaintenanceJob getMaintenanceJob(@PathVariable("planningDate") String planningDate,
             @PathVariable("jobId") String jobId);
 
-    // No RegisterPlanning call (known issues Q6 and Q11): the WorkshopManagementAPI has no such endpoint;
+    // No RegisterPlanning call (known issue): the WorkshopManagementAPI has no such endpoint;
     // plannings are created implicitly by the first job of a day.
 
     @PostExchange("/workshopplanning/{planningDate}/jobs")

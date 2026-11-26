@@ -9,7 +9,7 @@ import nl.pitstop.workshopmanagementapi.domain.core.ValueObject;
  * The id of a workshop planning: its date, formatted {@code yyyy-MM-dd} (also the id in the event store).
  *
  * <p>Accessors: the text = {@link #value()}, the date = {@link #toLocalDate()}. {@code toString()} is not overridden
- * (see known issue Q38 in the {@code WorkshopPlanningController}):
+ * (see the known issue in the {@code WorkshopPlanningController}):
  * use {@code value()} where the id is needed as text.
  *
  * @param value the date of the planning, formatted {@code yyyy-MM-dd}

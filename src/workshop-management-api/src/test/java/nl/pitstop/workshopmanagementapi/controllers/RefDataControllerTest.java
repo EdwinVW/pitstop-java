@@ -77,7 +77,7 @@ class RefDataControllerTest {
     void getVehicleByLicenseNumber_ExistingVehicle_Returns200WithTheOwner() throws Exception {
         when(vehicleRepository.getVehicle("AB-123-C")).thenReturn(GOLF);
 
-        // Unlike the vehicles in the planning (known issue Q4), the refdata vehicle has its ownerId.
+        // Unlike the vehicles in the planning (known issue), the refdata vehicle has its ownerId.
         mockMvc.perform(get("/api/refdata/vehicles/{licenseNumber}", "AB-123-C"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""

@@ -81,7 +81,7 @@ if ! payload="$(jq -c --arg id "$message_id" --arg type "$message_type" --arg da
 fi
 
 # The management API request. The payload is sent as a string; no delivery_mode is given, so
-# the message is non-persistent, like the services publish it (known issue Q8).
+# the message is non-persistent, like the services publish it (known issue).
 request="$(jq -n --arg type "$message_type" --arg payload "$payload" '{
     properties: { headers: { MessageType: $type }, content_type: "application/json" },
     routing_key: "",

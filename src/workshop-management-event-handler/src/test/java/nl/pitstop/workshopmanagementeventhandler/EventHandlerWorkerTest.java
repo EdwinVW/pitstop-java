@@ -227,7 +227,7 @@ class EventHandlerWorkerTest {
 
     @Test
     void maintenanceJobFinished_UnknownJob_IsLoggedAndAcked() {
-        // Known issue (Q14): a NullPointerException, caught by the catch-all, message acked.
+        // Known issue: a NullPointerException, caught by the catch-all, message acked.
         when(maintenanceJobRepository.findById(any())).thenReturn(Optional.empty());
 
         boolean acked = handle(new MaintenanceJobFinished(UUID.randomUUID(), UUID.randomUUID(), START_TIME, END_TIME,
@@ -241,7 +241,7 @@ class EventHandlerWorkerTest {
 
     @Test
     void otherDatabaseError_IsLoggedAndAcked() {
-        // Known issue (Q14): only duplicate keys are "skipped"; any other error escapes the handler,
+        // Known issue: only duplicate keys are "skipped"; any other error escapes the handler,
         // is logged by the catch-all, and the message is acked (and lost).
         when(customerRepository.saveAndFlush(any())).thenThrow(new DataAccessResourceFailureException("db down"));
 

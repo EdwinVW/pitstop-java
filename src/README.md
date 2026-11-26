@@ -6,7 +6,7 @@ It is built with Java 25 LTS, Spring Boot 4 and Maven (one `pom.xml` per service
 
 - **Architecture**: see the [arc42 documentation](../docs/arc42/arc42.md) and the [ADRs](../docs/adr/); the code conventions are in [docs/conventions.md](../docs/conventions.md).
 - **Message contract**: the services exchange camelCase JSON messages over a single RabbitMQ fanout exchange, documented in the [message catalog](contracts/message-catalog.md).
-- **Known issues**: behaviour that is known to be wrong or awkward is listed, with a suggested fix, in the [known-issues backlog](../docs/quirks-backlog.md); the code marks each one with its id (`// Known issue (Q27): ...`).
+- **Known issues**: the code marks behaviour that is known to be wrong or awkward with a `// Known issue: ...` comment.
 
 ## Prerequisites
 
@@ -39,7 +39,7 @@ On macOS with several JDKs installed, `scripts/install-messaging-lib.sh` picks J
 | Service | Folder | Port | Notes |
 |---|---|---|---|
 | AuditlogService | `auditlog-service/` | - | Worker on queue `Auditlog`; appends every message to a daily file (see below). |
-| TimeService | `time-service/` | - | Publishes `DayHasPassed` 24 h after it started and every 24 h after that (known issue Q3: not at midnight). `pitstop.time.check-interval`/`day-length` (10s/1d; env `PITSTOP_TIME_CHECKINTERVAL`/`PITSTOP_TIME_DAYLENGTH`) shorten the day for tests. |
+| TimeService | `time-service/` | - | Publishes `DayHasPassed` 24 h after it started and every 24 h after that (known issue: not at midnight). `pitstop.time.check-interval`/`day-length` (10s/1d; env `PITSTOP_TIME_CHECKINTERVAL`/`PITSTOP_TIME_DAYLENGTH`) shorten the day for tests. |
 | CustomerManagementAPI | `customer-management-api/` | 5100 | `GET /api/customers[/{id}]`, `POST /api/customers` → 201 + `CustomerRegistered`; JPA + Flyway; `/hc`; Swagger UI at `/swagger`. |
 | VehicleManagementAPI | `vehicle-management-api/` | 5000 | `GET /api/vehicles[/{licenseNumber}]`, `POST /api/vehicles` → 201 + `VehicleRegistered`, 400 with a text on an invalid license number; JPA + Flyway; `/hc`; Swagger UI at `/swagger` |
 | WorkshopManagementEventHandler | `workshop-management-event-handler/` | - | Worker on queue `WorkshopManagement`; builds the `WorkshopManagement` read model (JPA + Flyway) that the WorkshopManagementAPI reads as refdata. |
@@ -97,7 +97,7 @@ Then open the WebApp at http://localhost:7005.
 | SQL Server | `localhost,1434` (JDBC: `jdbc:sqlserver://localhost:1434;encrypt=true;trustServerCertificate=true`) | `sa` / see `docker-compose.yml` |
 
 > [!NOTE]
-> The demo credentials (SQL Server SA password, RabbitMQ user) are inline in the configuration and compose files, on purpose. That is fine for a local demo and wrong for anything else. Moving them out (e.g. to an `.env` file or a secret store) is backlog item **B2** in the [known-issues backlog](../docs/quirks-backlog.md).
+> The demo credentials (SQL Server SA password, RabbitMQ user) are inline in the configuration and compose files, on purpose. That is fine for a local demo and wrong for anything else. Moving them out (e.g. to an `.env` file or a secret store) is still to do.
 
 ### Running the UI test
 
@@ -160,5 +160,4 @@ Notes:
 - [arc42 architecture documentation](../docs/arc42/arc42.md)
 - [Architecture decision records](../docs/adr/)
 - [Code conventions](../docs/conventions.md)
-- [Known-issues backlog](../docs/quirks-backlog.md)
 - [Message catalog](contracts/message-catalog.md)

@@ -22,6 +22,6 @@ public interface InvoiceRepository {
     /** All finished jobs that have not been invoiced yet, in the order the database returns them. */
     List<MaintenanceJob> getMaintenanceJobsToBeInvoiced();
 
-    /** Stores the invoice and marks its jobs as invoiced (two statements, no transaction: known issue Q27). */
+    /** Stores the invoice and marks its jobs as invoiced (two statements, no transaction: known issue). */
     void registerInvoice(Invoice invoice);
 }

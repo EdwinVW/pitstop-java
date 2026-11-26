@@ -68,7 +68,7 @@ public class CustomersController {
             customerRepository.saveAndFlush(customer);
 
             // send event
-            // Known issue (Q15): the event is published after the save without an outbox, so a failing
+            // Known issue: the event is published after the save without an outbox, so a failing
             // publish leaves a stored customer without an event and returns 500 (a dual write).
             CustomerRegistered event = CustomerRegistered.createFrom(command);
             messagePublisher.publishMessage(event.messageType(), event, "");

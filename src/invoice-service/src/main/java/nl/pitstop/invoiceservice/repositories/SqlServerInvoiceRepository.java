@@ -118,12 +118,12 @@ public class SqlServerInvoiceRepository implements InvoiceRepository {
 
     @Override
     public void registerInvoice(Invoice invoice) {
-        // Known issue (Q27): two statements without a transaction: when the update fails, the invoice
+        // Known issue: two statements without a transaction: when the update fails, the invoice
         // is stored but its jobs are invoiced again on the next DayHasPassed. (The mail has already been sent
         // by the time this runs; see InvoiceWorker.)
 
         // persist invoice
-        // Known issue (Q26): Amount is a decimal(5,2) column, so an amount of 1000 or more fails here
+        // Known issue: Amount is a decimal(5,2) column, so an amount of 1000 or more fails here
         // with an arithmetic overflow (SQL Server error 8115).
         String sql =
                 "insert into Invoice(InvoiceId, InvoiceDate, CustomerId, Amount, Specification, JobIds) " +

@@ -15,7 +15,7 @@ public record LicenseNumber(String value) implements ValueObject {
 
     private static final String NUMBER_PATTERN = "^((\\d{1,3}|[a-z]{1,3})-){2}(\\d{1,3}|[a-z]{1,3})$";
 
-    // The flags (the same as in the VehicleManagementAPI's check, known issue Q36):
+    // The flags (the same as in the VehicleManagementAPI's check, known issue):
     // - CASE_INSENSITIVE: lowercase letters are accepted too;
     // - UNICODE_CHARACTER_CLASS: \d matches every Unicode decimal digit (\p{Nd}), not only [0-9]
     //   (this flag also turns on Unicode-aware case folding);

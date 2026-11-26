@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
  * <p>A {@link SmartLifecycle} bean that checks the clock every check interval: Spring calls {@link #start()} after all beans are created, and {@link #stop()} on
  * shutdown, before the {@link MessagePublisher} is closed.
  *
- * <p>Known issue (Q3): the day is counted from the moment the worker was created, not from midnight,
+ * <p>Known issue: the day is counted from the moment the worker was created, not from midnight,
  * and every publish restarts the count at the time of that check, so each day drifts by up to one check
  * interval. A restart resets the count.
  */
@@ -126,7 +126,7 @@ public class TimeWorker implements SmartLifecycle {
         if (Duration.between(lastCheck, now).compareTo(dayLength) >= 0) {
             log.info("Day has passed!");
             lastCheck = now;
-            // Known issue (Q20): the event carries no date (see DayHasPassed).
+            // Known issue: the event carries no date (see DayHasPassed).
             DayHasPassed event = new DayHasPassed(UUID.randomUUID());
             try {
                 messagePublisher.publishMessage(event.messageType(), event, "");

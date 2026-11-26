@@ -6,7 +6,7 @@ spring:
   profiles:
     default: dev
   datasource:
-    # The URL (host, port, database) is set per profile. Demo secret inline on purpose (backlog B2).
+    # The URL (host, port, database) is set per profile. Demo secret inline on purpose.
     username: sa
     password: 8jkGh47hnDw89H@q8LN2
   jpa:
@@ -56,7 +56,7 @@ springdoc:
 pitstop:
   rabbitmq-publisher:
     # host is set per profile; port (5672) and virtual-host (/) use the library defaults.
-    # Demo secret inline on purpose (backlog B2).
+    # Demo secret inline on purpose.
     username: rabbitmquser
     password: DEBmbwkSrzy9D1T9cJfa
     exchange: Pitstop

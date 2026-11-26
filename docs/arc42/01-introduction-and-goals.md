@@ -13,8 +13,6 @@ Pitstop is a sample application based on a **Garage Management System** for a fi
 
 > The functional scope is intentionally limited (only create and read — no update or delete). The primary goal is to demonstrate architectural concepts, not to build a full-fledged business application.
 
-> Known issues of the implementation are tracked, with a suggested fix, in the [known-issues backlog](../quirks-backlog.md).
-
 ## 1.2 Quality Goals
 
 | Priority | Quality Goal        | Description |

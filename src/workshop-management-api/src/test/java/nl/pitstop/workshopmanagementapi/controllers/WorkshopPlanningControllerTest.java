@@ -134,7 +134,7 @@ class WorkshopPlanningControllerTest {
                 .andExpect(jsonPath("$.jobs[1].status").value("Completed"))
                 .andReturn().getResponse().getContentAsString();
 
-        // Known issue (Q4): ownerId is never filled. Nulls are written.
+        // Known issue: ownerId is never filled. Nulls are written.
         assertThat(body).contains("\"ownerId\":null", "\"actualStartTime\":null", "\"actualEndTime\":null",
                 "\"notes\":null");
         // The properties in the order of the DTO records.
@@ -155,7 +155,7 @@ class WorkshopPlanningControllerTest {
 
     @Test
     void getByDate_InvalidDate_LooksUpThePlanningOfTheMinimumDate() throws Exception {
-        // Known issue (Q46): an unparsable date becomes 0001-01-01 → 404.
+        // Known issue: an unparsable date becomes 0001-01-01 → 404.
         mockMvc.perform(get("/api/workshopplanning/{planningDate}", "notadate"))
                 .andExpect(status().isNotFound());
 
@@ -227,7 +227,7 @@ class WorkshopPlanningControllerTest {
         mockMvc.perform(post("/api/workshopplanning/{planningDate}/jobs", "2026-11-26")
                         .contentType(MediaType.APPLICATION_JSON).content(PLAN_MAINTENANCE_JOB_JSON))
                 .andExpect(status().isCreated())
-                // Known issue (Q38): the type name of the route value instead of the date.
+                // Known issue: the type name of the route value instead of the date.
                 .andExpect(header().string("Location", "http://localhost/api/workshopplanning/"
                         + "nl.pitstop.workshopmanagementapi.domain.valueobjects.WorkshopPlanningId"))
                 .andExpect(jsonPath("$.date").value("2026-11-26T00:00:00"))
@@ -360,7 +360,7 @@ class WorkshopPlanningControllerTest {
 
     @Test
     void finishMaintenanceJob_RouteJobIdDiffersFromBody_FinishesTheJobOfTheBody() throws Exception {
-        // Known issue (Q23).
+        // Known issue: the job of the body is finished, the route jobId plays no part.
         when(finishMaintenanceJobCommandHandler.handleCommand(eq(DATE), any())).thenReturn(planningWithTwoJobs());
 
         mockMvc.perform(put("/api/workshopplanning/{planningDate}/jobs/{jobId}/finish", "2026-11-26", UUID.randomUUID())

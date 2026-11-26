@@ -47,8 +47,8 @@ flowchart LR
 | Queues | `Auditlog`, `Notifications`, `Invoicing`, `WorkshopManagement`: durable, non-exclusive, not auto-delete, bound to `Pitstop` with routing key `""`. Each handler declares and binds its own queue |
 | Header `MessageType` | The message type name, e.g. `CustomerRegistered` (identical to the body's `messageType`) |
 | `contentType` | `application/json` |
-| Delivery mode | Not set, so messages are **transient** (known issue Q8): they are lost if RabbitMQ restarts |
-| Acknowledgement | Manual. A handler acks when its callback returns `true`. On `false` the message is neither acked nor nacked (known issue Q13); on an exception it is not acked |
+| Delivery mode | Not set, so messages are **transient** (known issue): they are lost if RabbitMQ restarts |
+| Acknowledgement | Manual. A handler acks when its callback returns `true`. On `false` the message is neither acked nor nacked (known issue); on an exception it is not acked |
 | Prefetch (`basicQos`) | Not set (unlimited) |
 
 Because every queue receives every message, a consumer must **ack the types it does not handle** (return `true`), or they pile up as unacked messages.
@@ -167,7 +167,7 @@ A maintenance job was finished; the times are the **actual** start and end times
 
 A day has passed: the trigger for sending reminders and invoices.
 
-- **Producer:** TimeService, once every 24 hours after it started (known issue Q3: not at midnight).
+- **Producer:** TimeService, once every 24 hours after it started (known issue: not at midnight).
 - **Consumers:** NotificationService (reminders for the jobs planned **today**), InvoiceService (invoices for finished jobs), AuditlogService.
 - **Sample:** [`samples/DayHasPassed.json`](samples/DayHasPassed.json)
 
@@ -190,18 +190,18 @@ The WebApp calls the APIs with JSON bodies in the same wire format as the events
 | VehicleManagementAPI (5000) | `GET /api/vehicles` | | 200 with all vehicles |
 | | `GET /api/vehicles/{licenseNumber}` | | 200 with the vehicle, 404 |
 | | `POST /api/vehicles` | `RegisterVehicle` | 201 with `Location: /api/vehicles/{licenseNumber}` and the vehicle (publishes `VehicleRegistered`); 400 on an invalid body, or with the text ``The specified license-number '<licenseNumber>' was not in the correct format.``; 500 on a database error |
-| WorkshopManagementAPI (5200) | `GET /api/workshopplanning/{planningDate}` | | 200 with the planning and its jobs, 404 (also for an invalid date: known issue Q46) |
+| WorkshopManagementAPI (5200) | `GET /api/workshopplanning/{planningDate}` | | 200 with the planning and its jobs, 404 (also for an invalid date: known issue) |
 | | `GET /api/workshopplanning/{planningDate}/jobs/{jobId}` | | 200 with the job, 404; 400 on an invalid date or `jobId` |
-| | `POST /api/workshopplanning/{planningDate}/jobs` | `PlanMaintenanceJob` | 201 with `Location: /api/workshopplanning/nl.pitstop.workshopmanagementapi.domain.valueobjects.WorkshopPlanningId` (the type name of the route value, not the date: known issue Q38) and the planning (publishes `WorkshopPlanningCreated` for a new day, then `MaintenanceJobPlanned`); 409 with `{"errorMessage": "..."}` on a business-rule violation; 400 on an invalid date or body; 500 on a concurrency conflict |
-| | `PUT /api/workshopplanning/{planningDate}/jobs/{jobId}/finish` | `FinishMaintenanceJob` | 200 (publishes `MaintenanceJobFinished`); 404 when the planning or the job does not exist; 409 `{ errorMessage }` when the job is already finished; 400 on an invalid date, `jobId` or body (the job finished is the body's `jobId`: known issue Q23); 500 on a concurrency conflict |
+| | `POST /api/workshopplanning/{planningDate}/jobs` | `PlanMaintenanceJob` | 201 with `Location: /api/workshopplanning/nl.pitstop.workshopmanagementapi.domain.valueobjects.WorkshopPlanningId` (the type name of the route value, not the date: known issue) and the planning (publishes `WorkshopPlanningCreated` for a new day, then `MaintenanceJobPlanned`); 409 with `{"errorMessage": "..."}` on a business-rule violation; 400 on an invalid date or body; 500 on a concurrency conflict |
+| | `PUT /api/workshopplanning/{planningDate}/jobs/{jobId}/finish` | `FinishMaintenanceJob` | 200 (publishes `MaintenanceJobFinished`); 404 when the planning or the job does not exist; 409 `{ errorMessage }` when the job is already finished; 400 on an invalid date, `jobId` or body (the job finished is the body's `jobId`: known issue); 500 on a concurrency conflict |
 | | `GET /api/refdata/customers` | | 200 with the replicated customers |
 | | `GET /api/refdata/customers/{customerId}` | | 200 with the customer, 404 |
 | | `GET /api/refdata/vehicles` | | 200 with the replicated vehicles |
 | | `GET /api/refdata/vehicles/{licenseNumber}` | | 200 with the vehicle, 404 |
 
-`{planningDate}` is formatted `yyyy-MM-dd` (the WebApp sends that; the planning id has the same format). The API also accepts an ISO date-time and ignores its time; other notations (e.g. `11-26-2026`) are invalid. `{jobId}` must be a UUID with dashes (known issue Q47). The WebApp reaches the APIs at `http://<host:port>/api` (from its configuration).
+`{planningDate}` is formatted `yyyy-MM-dd` (the WebApp sends that; the planning id has the same format). The API also accepts an ISO date-time and ignores its time; other notations (e.g. `11-26-2026`) are invalid. `{jobId}` must be a UUID with dashes (known issue). The WebApp reaches the APIs at `http://<host:port>/api` (from its configuration).
 
-There is no endpoint to register a planning explicitly: a planning is created implicitly by planning its first job (a `RegisterPlanning` command exists, but no API implements it: known issues Q6 and Q11). It is not part of this contract.
+There is no endpoint to register a planning explicitly: a planning is created implicitly by planning its first job (a `RegisterPlanning` command exists, but no API implements it: a known issue). It is not part of this contract.
 
 ### RegisterCustomer
 
@@ -241,7 +241,7 @@ There is no endpoint to register a planning explicitly: a planning is created im
 | `messageId` | UUID | |
 | `messageType` | String | `"PlanMaintenanceJob"` |
 | `jobId` | UUID | Generated by the WebApp |
-| `startTime` | LocalDateTime | Planned start. Must be on the same day as `endTime`; meant to be `{planningDate}`, but that is not checked (known issue Q50) |
+| `startTime` | LocalDateTime | Planned start. Must be on the same day as `endTime`; meant to be `{planningDate}`, but that is not checked (known issue) |
 | `endTime` | LocalDateTime | Planned end |
 | `customerInfo` | object | `{id, name, telephoneNumber}`, as in `MaintenanceJobPlanned` |
 | `vehicleInfo` | object | `{licenseNumber, brand, type}`, as in `MaintenanceJobPlanned` |
@@ -255,7 +255,7 @@ There is no endpoint to register a planning explicitly: a planning is created im
 |---|---|---|
 | `messageId` | UUID | |
 | `messageType` | String | `"FinishMaintenanceJob"` |
-| `jobId` | UUID | The job to finish. Meant to equal `{jobId}` in the path, but only this one is used (known issue Q23) |
+| `jobId` | UUID | The job to finish. Meant to equal `{jobId}` in the path, but only this one is used (known issue) |
 | `startTime` | LocalDateTime | Actual start |
 | `endTime` | LocalDateTime | Actual end |
 | `notes` | String | |

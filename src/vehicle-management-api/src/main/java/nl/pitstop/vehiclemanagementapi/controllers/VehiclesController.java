@@ -38,7 +38,7 @@ public class VehiclesController {
     // The same pattern as the WorkshopManagementAPI's LicenseNumber.
     private static final String NUMBER_PATTERN = "^((\\d{1,3}|[a-z]{1,3})-){2}(\\d{1,3}|[a-z]{1,3})$";
 
-    // Known issue (Q36): the check is more lenient than the format suggests. The flags:
+    // Known issue: the check is more lenient than the format suggests. The flags:
     // - CASE_INSENSITIVE: lowercase letters are accepted too;
     // - UNICODE_CHARACTER_CLASS: \d matches every Unicode decimal digit (\p{Nd}), not only [0-9]
     //   (this flag also turns on Unicode-aware case folding);
@@ -100,7 +100,7 @@ public class VehiclesController {
             vehicleRepository.saveAndFlush(vehicle);
 
             // send event
-            // Known issue (Q15): the event is published after the save without an outbox, so a failing
+            // Known issue: the event is published after the save without an outbox, so a failing
             // publish leaves a stored vehicle without an event and returns 500 (a dual write).
             VehicleRegistered event = VehicleRegistered.createFrom(command);
             messagePublisher.publishMessage(event.messageType(), event, "");

@@ -4,7 +4,7 @@
 # in ./.containerdata (relative to this file, git-ignored); delete it for a clean start.
 #
 # Demo secrets (SA password, RabbitMQ user) are inline on purpose.
-# Externalizing them is backlog item B2 (see docs/quirks-backlog.md in the repository root).
+# They are not externalized yet.
 
 # Explicit project name, so the stack is named the same regardless of the folder it is
 # checked out in.
@@ -201,7 +201,7 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=prod
 
-  # Publishes DayHasPassed once a day after it started (known issue Q3: not at midnight).
+  # Publishes DayHasPassed once a day after it started (known issue: not at midnight).
   timeservice:
     image: pitstop-java/timeservice:1.0
     build:

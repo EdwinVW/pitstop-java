@@ -13,13 +13,13 @@ spring:
     keep-alive: true
   datasource:
     # The URL is set per profile.
-    # Demo credentials inline on purpose (backlog item B2).
+    # Demo credentials inline on purpose.
     username: sa
     password: 8jkGh47hnDw89H@q8LN2
 
 pitstop:
   # RabbitMQ handler settings (the host is set per profile).
-  # Demo credentials inline on purpose (backlog item B2).
+  # Demo credentials inline on purpose.
   rabbitmq-handler:
     username: rabbitmquser
     password: DEBmbwkSrzy9D1T9cJfa

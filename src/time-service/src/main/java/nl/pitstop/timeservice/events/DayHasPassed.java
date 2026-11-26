@@ -9,7 +9,7 @@ import nl.pitstop.infrastructure.messaging.Event;
  * reminders (NotificationService) and invoices (InvoiceService).
  * Wire format: {@code contracts/samples/DayHasPassed.json} (only the base fields).
  *
- * <p>Known issue (Q20): the event carries no date, so a consumer cannot tell which day has passed.
+ * <p>Known issue: the event carries no date, so a consumer cannot tell which day has passed.
  */
 public record DayHasPassed(UUID messageId, String messageType) implements Event {
 

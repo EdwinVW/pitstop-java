@@ -194,8 +194,8 @@ class WorkshopManagementControllerTest {
                 .andExpect(status().isFound())
                 .andExpect(redirectedUrl("/workshopmanagement?planningDate=2026-11-26"));
 
-        // The owner comes from the refdata vehicle, which has its ownerId (known issue Q4 only affects the
-        // planning DTO).
+        // The owner comes from the refdata vehicle, which has its ownerId (the known issue of the missing
+        // owner id only affects the planning DTO).
         verify(workshopManagementApi).getCustomerById(TestData.CUSTOMER_ID);
         ArgumentCaptor<PlanMaintenanceJob> command = ArgumentCaptor.forClass(PlanMaintenanceJob.class);
         verify(workshopManagementApi).planMaintenanceJob(eq(DATE), command.capture());

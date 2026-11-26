@@ -54,7 +54,7 @@ public class PlanMaintenanceJobCommandHandler {
                 events);
 
         // publish event
-        // Known issue (Q15): the events are published after the save, without an outbox: if a publish
+        // Known issue: the events are published after the save, without an outbox: if a publish
         // fails, the events are stored but (some) not published, and the client gets a 500.
         for (WorkshopPlanningEvent e : events) {
             messagePublisher.publishMessage(e.messageType(), e, "");

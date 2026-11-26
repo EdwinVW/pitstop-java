@@ -113,7 +113,7 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
                 }
             }
         } catch (Exception ex) {
-            // Known issue (Q14): every error is logged and the message is acked anyway (lost).
+            // Known issue: every error is logged and the message is acked anyway (lost).
             log.error("Error while handling {} event.", messageType, ex);
         }
 
@@ -172,7 +172,7 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
 
             // The invoice id is the invoice time plus the first (up to) 4 characters of the customer id.
             // An unknown customer gives null, and the NullPointerException on customer.customerId() ends the
-            // handling of this message (caught and logged in handleMessage, Q14): the remaining customers are
+            // handling of this message (caught and logged in handleMessage, a known issue): the remaining customers are
             // not invoiced.
             String invoiceId = createInvoiceId(invoiceDate, customerId);
             LocalDateTime invoiceDay = invoiceDate.toLocalDate().atStartOfDay();
@@ -196,7 +196,7 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
             Invoice invoice = new Invoice(invoiceId, invoiceDay, invoiceCustomerId, totalAmount,
                     specification.toString(), jobIds);
 
-            // Known issue (Q27): the invoice is mailed first and stored afterwards (without a
+            // Known issue: the invoice is mailed first and stored afterwards (without a
             // transaction): when storing fails, the mail has gone out, the jobs stay un-invoiced, and the loop
             // ends here (the remaining customers are invoiced on the next DayHasPassed).
             sendInvoice(customer, invoice);

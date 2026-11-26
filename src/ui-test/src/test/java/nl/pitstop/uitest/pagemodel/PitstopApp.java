@@ -28,7 +28,7 @@ public class PitstopApp implements AutoCloseable {
     /**
      * Initialize a new Pitstop instance.
      *
-     * @param testrunId  the unique test-run id. Known issue (Q70): it is not used.
+     * @param testrunId  the unique test-run id. Known issue: it is not used.
      * @param startUrl   the URL to start.
      * @param playwright the Playwright instance.
      * @param browser    the Browser instance.

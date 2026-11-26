@@ -7,7 +7,7 @@ import org.junit.jupiter.api.RepeatedTest;
 
 /**
  * Offline guard: the scenario registers a vehicle with a generated license number, so every generated number must
- * pass the VehicleManagementAPI's check (copied from {@code VehiclesController}; flags as there, known issue Q36).
+ * pass the VehicleManagementAPI's check (copied from {@code VehiclesController}; flags as there, known issue).
  */
 class TestDataPrimitivesTest {
 

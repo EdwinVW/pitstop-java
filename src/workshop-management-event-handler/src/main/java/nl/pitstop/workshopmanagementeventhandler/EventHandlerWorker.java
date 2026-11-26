@@ -97,7 +97,7 @@ public class EventHandlerWorker implements SmartLifecycle, MessageHandlerCallbac
                     .log("Error while handling {} message with id {}.", messageType, messageId);
         }
 
-        // Known issue (Q14): "Always acknowledge message - any errors need to be dealt with
+        // Known issue: "Always acknowledge message - any errors need to be dealt with
         // locally", so a message that failed is lost.
         return true;
     }
@@ -189,7 +189,7 @@ public class EventHandlerWorker implements SmartLifecycle, MessageHandlerCallbac
         try {
             transactionOperations.executeWithoutResult(status -> {
                 MaintenanceJob job = maintenanceJobRepository.findById(e.jobId()).orElse(null);
-                // Known issue (Q14): there is no null check: an unknown job throws a
+                // Known issue: there is no null check: an unknown job throws a
                 // NullPointerException, which handleMessage logs as an
                 // error, and the message is acknowledged anyway.
                 job.setActualStartTime(e.startTime());

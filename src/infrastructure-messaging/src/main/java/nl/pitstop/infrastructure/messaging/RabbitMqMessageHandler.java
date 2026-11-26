@@ -138,7 +138,7 @@ public class RabbitMqMessageHandler implements MessageHandler {
         if (handled) {
             channel.basicAck(delivery.getEnvelope().getDeliveryTag(), false);
         }
-        // Known issue (Q13): when the callback returns false, the message is neither acked nor
+        // Known issue: when the callback returns false, the message is neither acked nor
         // nacked. It stays unacked until the channel closes, and is then redelivered.
     }
 

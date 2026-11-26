@@ -77,7 +77,7 @@ public final class RabbitMqMessagePublisher implements MessagePublisher, AutoClo
     public synchronized void publishMessage(String messageType, Object message, String routingKey) {
         byte[] body = MessageSerializer.serialize(message).getBytes(StandardCharsets.UTF_8);
 
-        // Known issue (Q8): no deliveryMode is set, so messages are transient (non-persistent).
+        // Known issue: no deliveryMode is set, so messages are transient (non-persistent).
         // The contentType is part of the wire format (ADR-0010).
         AMQP.BasicProperties properties = new AMQP.BasicProperties.Builder()
                 .contentType("application/json")

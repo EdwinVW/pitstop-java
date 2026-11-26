@@ -8,7 +8,7 @@ All inter-service communication is asynchronous and event-driven via RabbitMQ:
 - **Consuming**: Background services implement `MessageHandlerCallback.handleMessage(messageType, body)` and register with `MessageHandler.start(callback)`.
 - **Exchange type**: Fanout — every subscribed queue receives every message. All services use the single exchange `Pitstop` with routing key `""`; the message type travels in the `MessageType` AMQP header.
 - **Wire format**: JSON in camelCase, `contentType=application/json`, UTF-8. The message contract (fields and sample messages) is documented in `src/contracts/message-catalog.md`. See [ADR-0010](../adr/0010-message-wire-format.md).
-- **Reliability**: Manual message acknowledgement (no auto-ack). A message is acknowledged when the callback returns `true`. Note that the workers return `true` even when handling fails (they log the error), so failed messages are not redelivered (known issues Q13/Q14 in the [known-issues backlog](../quirks-backlog.md)).
+- **Reliability**: Manual message acknowledgement (no auto-ack). A message is acknowledged when the callback returns `true`. Note that the workers return `true` even when handling fails (they log the error), so failed messages are not redelivered (a known issue).
 - **Retry**: The initial connection to RabbitMQ is retried (up to 9 retries, 5 seconds apart) for both publishing and consuming. Publishing a message itself is not retried.
 - **Abstraction**: The `infrastructure-messaging` library decouples services from the concrete broker. See [ADR-0009](../adr/0009-infrastructure-messaging-abstraction.md).
 
@@ -93,7 +93,7 @@ All databases are automatically created on first startup. For the JPA services, 
 This is a demo application and does **not** implement:
 - Authentication or authorization
 - HTTPS/TLS between services
-- Secret management (connection strings are in configuration files; see backlog item B2 in the [known-issues backlog](../quirks-backlog.md))
+- Secret management (connection strings are in configuration files)
 
 In a production environment, these would be essential additions.
 

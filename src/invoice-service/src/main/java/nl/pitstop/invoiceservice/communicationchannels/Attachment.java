@@ -4,7 +4,7 @@ package nl.pitstop.invoiceservice.communicationchannels;
  * A mail attachment.
  *
  * <p>The content is read when the attachment is created: a missing file fails while the worker composes the mail, not while the
- * communicator sends it (where known issue Q21 would swallow the error).
+ * communicator sends it (where a known issue would swallow the error).
  *
  * @param name      the file name, e.g. {@code banner.jpg}
  * @param content   the file content (a record with an array component: equality is by reference; it is

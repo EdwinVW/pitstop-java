@@ -16,11 +16,11 @@
 |----|------|-------------|----------|
 | TD1 | **No update or delete operations** | Only CREATE and READ are implemented. This limits the usefulness as a reference for full CRUD patterns with event sourcing. | Low (intentional) |
 | TD2 | **No API gateway** | Cross-cutting concerns like rate limiting, authentication, and SSL termination are not centralized. The WebApp holds direct service URLs. See [ADR-0006](../adr/0006-no-api-gateway.md). | Low (intentional) |
-| TD3 | **Hardcoded configuration** | Connection strings and credentials are stored in `application*.yml` files and `docker-compose.yml`. No secret management in place (backlog item B2 in the [known-issues backlog](../quirks-backlog.md)). | Medium |
+| TD3 | **Hardcoded configuration** | Connection strings and credentials are stored in `application*.yml` files and `docker-compose.yml`. No secret management in place. | Medium |
 | TD4 | **Limited test coverage** | Unit tests exist only for WorkshopManagementAPI (core domain), NotificationService, InvoiceService and the messaging library. No integration tests for event propagation. UI tests (Playwright for Java) exist but cover basic flows only. | Medium |
 | TD5 | **Seq licensing** | Seq free tier is limited. Production use requires a commercial licence. The community might need an alternative (e.g., OpenTelemetry + Grafana). | Low |
-| TD6 | **Known issues** | The code contains a number of known issues and bugs (e.g. messages that are lost when handling fails, an invoice amount column that overflows at 1000). They are marked in the code with their id (`Known issue (Qn)`) and listed, with a suggested fix, in the [known-issues backlog](../quirks-backlog.md). | Medium |
-| TD7 | **No dependency vulnerability scanning for Maven** | Maven dependencies are not scanned for known vulnerabilities yet (the WebApp's pnpm dependencies are, via `pnpm audit`). Backlog item B1 in the [known-issues backlog](../quirks-backlog.md). | Medium |
+| TD6 | **Known issues** | The code contains a number of known issues and bugs (e.g. messages that are lost when handling fails, an invoice amount column that overflows at 1000). They are marked in the code with a `Known issue:` comment. | Medium |
+| TD7 | **No dependency vulnerability scanning for Maven** | Maven dependencies are not scanned for known vulnerabilities yet (the WebApp's pnpm dependencies are, via `pnpm audit`). | Medium |
 
 ---
 [← Back to arc42 index](arc42.md)

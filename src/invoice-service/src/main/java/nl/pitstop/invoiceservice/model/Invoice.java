@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
  *
  * @param invoiceId     {@code yyyyMMddHHmmss-<first (up to) 4 characters of the customer id>}
  * @param invoiceDate   the invoice date at midnight
- * @param amount        the total in euros, 2 decimals (stored in a {@code decimal(5,2)} column, known issue Q26)
+ * @param amount        the total in euros, 2 decimals (stored in a {@code decimal(5,2)} column, known issue)
  * @param specification one line per job, each line ending with the platform line separator
  * @param jobIds        the ids of the invoiced jobs, separated by {@code |}
  */

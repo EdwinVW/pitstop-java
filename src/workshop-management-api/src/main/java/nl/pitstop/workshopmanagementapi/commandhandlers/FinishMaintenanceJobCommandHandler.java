@@ -31,7 +31,7 @@ public class FinishMaintenanceJobCommandHandler {
     }
 
     /**
-     * Finishes the job with the command's {@code jobId} (known issue Q23: the caller's route id plays no part).
+     * Finishes the job with the command's {@code jobId} (known issue: the caller's route id plays no part).
      *
      * @return the planning, or {@code null} when there is no planning for the date
      * @throws nl.pitstop.workshopmanagementapi.domain.exceptions.MaintenanceJobNotFoundException when the planning
@@ -58,7 +58,7 @@ public class FinishMaintenanceJobCommandHandler {
                 events);
 
         // publish event
-        // Known issue (Q15): save + publish without an outbox, see PlanMaintenanceJobCommandHandler.
+        // Known issue: save + publish without an outbox, see PlanMaintenanceJobCommandHandler.
         for (WorkshopPlanningEvent e : events) {
             messagePublisher.publishMessage(e.messageType(), e, "");
         }

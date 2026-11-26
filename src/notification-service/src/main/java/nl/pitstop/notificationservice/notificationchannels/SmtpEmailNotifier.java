@@ -39,12 +39,12 @@ public class SmtpEmailNotifier implements EmailNotifier {
         mailMessage.setText(body);
         mailMessage.setSubject(subject);
 
-        // Known issue (Q21): there is no retry, a send failure is swallowed without being logged, "sent" is
+        // Known issue: there is no retry, a send failure is swallowed without being logged, "sent" is
         // logged anyway, and the worker goes on to delete the jobs.
         try {
             client.send(mailMessage);
         } catch (RuntimeException ex) {
-            // Swallowed on purpose (Q21), see above.
+            // Swallowed on purpose (known issue), see above.
         }
         log.atInfo()
                 .addKeyValue("Recipient", to)

@@ -14,7 +14,7 @@ spring:
 
 pitstop:
   # RabbitMQ handler settings (the host is set per profile).
-  # Demo credentials inline on purpose (backlog item B2).
+  # Demo credentials inline on purpose.
   rabbitmq-handler:
     username: rabbitmquser
     password: DEBmbwkSrzy9D1T9cJfa

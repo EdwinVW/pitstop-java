@@ -57,7 +57,7 @@ class RabbitMqMessagePublisherTest {
         verify(channel).basicPublish(eq("Pitstop"), eq(""), eq(false), properties.capture(), body.capture());
         assertThat(properties.getValue().getHeaders()).containsEntry("MessageType", "DayHasPassed");
         assertThat(properties.getValue().getContentType()).isEqualTo("application/json");
-        assertThat(properties.getValue().getDeliveryMode()).isNull(); // transient; known issue Q8
+        assertThat(properties.getValue().getDeliveryMode()).isNull(); // transient; known issue
         assertThat(new String(body.getValue(), StandardCharsets.UTF_8))
                 .isEqualTo(MessageSerializer.serialize(message));
     }

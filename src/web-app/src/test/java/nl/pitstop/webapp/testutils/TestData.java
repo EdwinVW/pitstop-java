@@ -48,7 +48,7 @@ public final class TestData {
         job.setStartTime(date.atTime(13, 0));
         job.setEndTime(date.atTime(15, 0));
         Vehicle vehicle = vehicle();
-        vehicle.setOwnerId(null); // known issue Q4: the WorkshopManagementAPI never fills it
+        vehicle.setOwnerId(null); // known issue: the WorkshopManagementAPI never fills it
         job.setVehicle(vehicle);
         job.setCustomer(customer());
         job.setDescription("Replace front brake pads");

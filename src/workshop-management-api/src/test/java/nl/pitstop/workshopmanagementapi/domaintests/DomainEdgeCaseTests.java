@@ -42,7 +42,7 @@ class DomainEdgeCaseTests {
 
     @Test
     void licenseNumber_Regex_Handles_Line_Terminators_And_Unicode_Digits() {
-        // $ also matches before a final "\n" (so this is accepted), but not before a final "\r" (known issue Q36).
+        // $ also matches before a final "\n" (so this is accepted), but not before a final "\r" (known issue).
         assertThat(LicenseNumber.create("AB-12-CD\n").value()).isEqualTo("AB-12-CD\n");
         assertThatThrownBy(() -> LicenseNumber.create("AB-12-CD\r")).isInstanceOf(InvalidValueException.class);
         // \d matches every Unicode decimal digit, e.g. Arabic-Indic digits.

@@ -87,7 +87,7 @@ class ScenarioTests {
             vehicleDetailsPage.back();
 
             // Register MaintenanceJob
-            // Known issue (Q68): the scenario does not wait TestConstants.EVENT_PROCESSING_DELAY here; the vehicle
+            // Known issue: the scenario does not wait TestConstants.EVENT_PROCESSING_DELAY here; the vehicle
             // must have reached the WorkshopManagement read model by the time the "schedule
             // maintenance" page is rendered (the navigations in between give the EventHandler that time).
             WorkshopManagementPage workshopManagementPage = pitstopApp.getMenu().workshopManagement();

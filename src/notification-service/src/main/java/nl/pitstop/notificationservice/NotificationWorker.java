@@ -89,7 +89,7 @@ public class NotificationWorker implements SmartLifecycle, MessageHandlerCallbac
                 }
             }
         } catch (Exception ex) {
-            // Known issue (Q14): every error is logged and the message is acked anyway (lost).
+            // Known issue: every error is logged and the message is acked anyway (lost).
             log.error("Error while handling {} event.", messageType, ex);
         }
 
@@ -146,7 +146,7 @@ public class NotificationWorker implements SmartLifecycle, MessageHandlerCallbac
             // build notification body
             String customerId = jobsPerCustomer.getKey();
             // Known issue: an unknown customer gives null, and the NullPointerException below ends the
-            // handling of this message (caught and logged in handleMessage, Q14).
+            // handling of this message (caught and logged in handleMessage, a known issue).
             Customer customer = repo.getCustomer(customerId);
             StringBuilder body = new StringBuilder();
             appendLine(body, "Dear " + customer.name() + ",\n");

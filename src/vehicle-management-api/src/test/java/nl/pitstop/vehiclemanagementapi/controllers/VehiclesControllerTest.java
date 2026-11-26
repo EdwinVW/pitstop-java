@@ -132,7 +132,7 @@ class VehiclesControllerTest {
 
     @Test
     void register_LicenseNumberWithFinalNewline_Returns201WithEncodedLocation() throws Exception {
-        // A final "\n" is accepted (known issue Q36) and URL-encoded in the Location header.
+        // A final "\n" is accepted (known issue) and URL-encoded in the Location header.
         mockMvc.perform(post("/api/vehicles").contentType(MediaType.APPLICATION_JSON)
                         .content(REGISTER_VEHICLE_JSON.replace(LICENSE_NUMBER, "AB-12-CD\\n")))
                 .andExpect(status().isCreated())

@@ -7,7 +7,7 @@ import nl.pitstop.infrastructure.messaging.Command;
 
 /**
  * Finish a planned maintenance job ({@code PUT /api/workshopplanning/{planningDate}/jobs/{jobId}/finish}).
- * The job to finish is {@link #jobId()} from the body, not the one in the route (known issue Q23).
+ * The job to finish is {@link #jobId()} from the body, not the one in the route (known issue).
  *
  * @param startTime the actual start
  * @param endTime   the actual end

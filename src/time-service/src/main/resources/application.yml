@@ -14,7 +14,7 @@ spring:
 
 pitstop:
   # RabbitMQ publisher settings (the host is set per profile).
-  # Demo credentials inline on purpose (backlog item B2).
+  # Demo credentials inline on purpose.
   rabbitmq-publisher:
     username: rabbitmquser
     password: DEBmbwkSrzy9D1T9cJfa

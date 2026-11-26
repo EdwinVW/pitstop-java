@@ -53,16 +53,16 @@ public class SmtpEmailCommunicator implements EmailCommunicator {
 
     @Override
     public void sendEmail(MailMessage message) {
-        // Built outside the try below, so a problem with the message itself is not swallowed by Q21.
+        // Built outside the try below, so a problem with the message itself is not swallowed (see the known issue below).
         MimeMessage mimeMessage = createMimeMessage(message);
 
-        // Known issue (Q21): there is no retry, a send failure is swallowed without being logged, "sent" is
+        // Known issue: there is no retry, a send failure is swallowed without being logged, "sent" is
         // logged anyway, and the worker goes on to store the invoice and mark the jobs
         // as invoiced.
         try {
             client.send(mimeMessage);
         } catch (RuntimeException ex) {
-            // Swallowed on purpose (Q21), see above.
+            // Swallowed on purpose (known issue), see above.
         }
         log.info("Invoice mail sent to printing company.");
     }

@@ -83,7 +83,7 @@ class RabbitMqMessageHandlerTest {
 
         deliverCallback.handle("consumer-1", delivery(7L, "DayHasPassed"));
 
-        // Known issue (Q13).
+        // Known issue: a callback that returns false leaves the message neither acked nor nacked.
         verifyNoAckNackOrReject();
     }
 

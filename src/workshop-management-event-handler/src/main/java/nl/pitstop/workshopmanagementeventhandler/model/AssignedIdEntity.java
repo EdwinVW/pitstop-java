@@ -13,7 +13,7 @@ import org.springframework.data.domain.Persistable;
  * <p>Why this exists: Spring Data's {@code save} treats an entity with a non-null id as existing and
  * calls {@code EntityManager.merge}, which turns an insert of an existing key into a silent UPDATE.
  * Implementing {@link Persistable} makes {@code save} call {@code persist} (= INSERT) for a new instance,
- * so a duplicate event fails with a duplicate key and is "skipped" (known issue Q14).
+ * so a duplicate event fails with a duplicate key and is "skipped" (known issue).
  * An instance loaded from the database (or just inserted) is no longer new, so {@code save} on it is a
  * normal update.
  *

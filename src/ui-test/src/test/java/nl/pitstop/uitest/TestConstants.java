@@ -20,7 +20,7 @@ public final class TestConstants {
      * Delay to allow the WorkshopManagementEventHandler to process events via RabbitMQ and build its local cache
      * of customers and vehicles.
      *
-     * <p>Known issue (Q68): the scenario never uses this delay; it relies on the page navigations between
+     * <p>Known issue: the scenario never uses this delay; it relies on the page navigations between
      * registering the vehicle and selecting it on the "schedule maintenance" page taking longer than the
      * replication.
      */
@@ -39,7 +39,7 @@ public final class TestConstants {
     public static final String SQL_USERNAME =
             setting("pitstop.uitest.sql-username", "PITSTOP_UITEST_SQLUSERNAME", "sa");
 
-    // Demo credentials inline on purpose (backlog B2).
+    // Demo credentials inline on purpose.
     public static final String SQL_PASSWORD =
             setting("pitstop.uitest.sql-password", "PITSTOP_UITEST_SQLPASSWORD", "8jkGh47hnDw89H@q8LN2");
 

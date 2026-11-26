@@ -262,7 +262,7 @@ class InvoiceWorkerOutputTests {
 
     @Test
     void dayHasPassed_MailIsSentBeforeTheInvoiceIsStored_AndAStoreFailureSkipsLaterCustomers_Q27() {
-        // arrange: storing the first invoice fails (e.g. an invoice-id collision or Q26 overflow)
+        // arrange: storing the first invoice fails (e.g. an invoice-id collision or an amount that overflows its column)
         Customer customer1 = new CustomerBuilder().build();
         Customer customer2 = new CustomerBuilder().build();
         MaintenanceJob job1 = new MaintenanceJobBuilder().withCustomerId(customer1.customerId()).build();

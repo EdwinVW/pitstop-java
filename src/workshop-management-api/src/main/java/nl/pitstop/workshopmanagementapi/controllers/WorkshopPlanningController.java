@@ -87,7 +87,7 @@ public class WorkshopPlanningController {
     @GetMapping("/{planningDate}")
     public ResponseEntity<WorkshopPlanningDto> getByDate(@PathVariable String planningDate) {
         try {
-            // Known issue (Q46): this action does not reject a date that cannot be parsed: it looks up the
+            // Known issue: this action does not reject a date that cannot be parsed: it looks up the
             // planning of 0001-01-01 instead (normally a 404), not a 400.
             LocalDate date = parsePlanningDate(planningDate);
             WorkshopPlanningId aggregateId = WorkshopPlanningId.create((date == null) ? MIN_DATE : date);
@@ -172,7 +172,7 @@ public class WorkshopPlanningController {
             if (date != null) {
                 try {
                     // handle command
-                    // Known issue (Q23): the route jobId is bound (and must be a UUID), but the job to finish is
+                    // Known issue: the route jobId is bound (and must be a UUID), but the job to finish is
                     // the one in the body (command.jobId()).
                     WorkshopPlanning planning = finishMaintenanceJobCommandHandler.handleCommand(date, command);
 
@@ -201,7 +201,7 @@ public class WorkshopPlanningController {
     /**
      * The {@code Location} of a planned job.
      *
-     * <p>Known issue (Q38): the route value is the type name of the {@code WorkshopPlanningId}
+     * <p>Known issue: the route value is the type name of the {@code WorkshopPlanningId}
      * ({@code getClass().getName()}), not the date:
      * {@code Location: http://<host>/api/workshopplanning/nl.pitstop.workshopmanagementapi.domain.valueobjects.WorkshopPlanningId}.
      */

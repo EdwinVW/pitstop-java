@@ -101,7 +101,7 @@ class TimeWorkerTest {
 
     @Test
     void checkDayHasPassed_ADayAfterThePreviousPublish_PublishesTheNextOne() {
-        // Known issue (Q3): the previous publish happened 5 s after the first day had passed (the next
+        // Known issue: the previous publish happened 5 s after the first day had passed (the next
         // check), so the next day counts from that check, not from the start: it drifts by those 5 s.
         clock.advance(DAY.plusSeconds(5));
         worker.checkDayHasPassed();

@@ -18,7 +18,7 @@ public class Vehicle {
 
     /*
      * Server side, the pattern gets the (?U) flag (UNICODE_CHARACTER_CLASS), so \d matches any Unicode digit, as in
-     * the API's check (known issue Q36; [a-zA-Z] stays ASCII). @Pattern requires a full match, and treats null as
+     * the API's check (known issue; [a-zA-Z] stays ASCII). @Pattern requires a full match, and treats null as
      * valid.
      */
     @NotNull(message = "The License number field is required.")

@@ -152,7 +152,7 @@ class RestClientsTest {
         MaintenanceJob job = planning.getJobs().getFirst();
         assertThat(job.getActualEndTime()).isEqualTo(LocalDateTime.of(2026, 11, 26, 11, 30));
         assertThat(job.getStatus()).isEqualTo("Completed");          // derived in the WebApp
-        assertThat(job.getVehicle().getOwnerId()).isNull();          // known issue Q4 (API side)
+        assertThat(job.getVehicle().getOwnerId()).isNull();          // known issue (API side)
         assertThat(job.getCustomer().getName()).isEqualTo("Jan Jansen");
         server.verify();
     }

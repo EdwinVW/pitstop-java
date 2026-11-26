@@ -75,7 +75,7 @@ public class AuditLogWorker implements SmartLifecycle, MessageHandlerCallback {
      * Append the message to today's audit-log file and log it.
      *
      * <p>An {@link IOException} (e.g. the file cannot be written) propagates to the message handler, which
-     * logs it and leaves the message unacknowledged (known issue Q13).
+     * logs it and leaves the message unacknowledged (known issue).
      *
      * @return always {@code true}: every message is acknowledged once it is written
      */

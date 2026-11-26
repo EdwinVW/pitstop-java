@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 /**
- * Tests of the MIME structure (see the class comment of {@link SmtpEmailCommunicator}), of known issue Q21 and of
+ * Tests of the MIME structure (see the class comment of {@link SmtpEmailCommunicator}), of the known issue that send failures are swallowed, and of
  * the mail sender configuration.
  */
 class SmtpEmailCommunicatorTests {

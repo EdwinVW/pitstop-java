@@ -19,7 +19,7 @@ Messages use a **camelCase JSON wire format** that maps one-to-one onto the Java
 - `contentType=application/json` and UTF-8 on every published message.
 - Date-times as ISO-8601 local date-times without offset; unknown properties are ignored by readers; no type information in the JSON.
 
-The **RabbitMQ topology** is independent of the serialization: a single durable fanout exchange `Pitstop`, routing key `""`, the message type in the `MessageType` AMQP header, and one durable queue per consuming service (`Auditlog`, `Notifications`, `Invoicing`, `WorkshopManagement`). Messages are published non-persistent (known issue Q8 in the [known-issues backlog](../quirks-backlog.md)).
+The **RabbitMQ topology** is independent of the serialization: a single durable fanout exchange `Pitstop`, routing key `""`, the message type in the `MessageType` AMQP header, and one durable queue per consuming service (`Auditlog`, `Notifications`, `Invoicing`, `WorkshopManagement`). Messages are published non-persistent (known issue).
 
 The contract is documented in `src/contracts/message-catalog.md`, with a sample JSON file per message in `src/contracts/samples/`.
 
