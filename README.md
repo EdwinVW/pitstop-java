@@ -9,7 +9,7 @@ This repo contains a sample application based on a Garage Management System for 
 
 how to run the whole system locally with Docker (Docker Compose), and how to implement automated UI tests.
 
-The application is built with Java 25, Spring Boot 4 and Maven.
+> This is the Java version of the Pitstop Garage Management System. It was ported from the .NET implementation that can be found [here](https://github.com/edwinvw/pitstop). The application is built with Java 25, Spring Boot 4 and Maven.
 
 See [src/README.md](src/README.md) for instructions on how to build, run and test the application using Docker Compose, and the [Arc42 architecture documentation](docs/arc42/arc42.md) in the `docs` folder for more information on the application's architecture.
 
