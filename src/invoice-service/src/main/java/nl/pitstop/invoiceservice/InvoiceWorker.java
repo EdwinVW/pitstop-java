@@ -357,10 +357,11 @@ public class InvoiceWorker implements SmartLifecycle, MessageHandlerCallback {
     }
 
     /**
-     * Appends the text plus the platform line separator (the service runs on Linux in Docker, so {@code \n}).
+     * Appends the text plus {@code \n}, also on Windows: the mail body must be the same on every platform
+     * (the golden files in the tests pin it byte for byte).
      */
     private static void appendLine(StringBuilder builder, String text) {
-        builder.append(text).append(System.lineSeparator());
+        builder.append(text).append('\n');
     }
 
     private static byte[] readBanner() {
