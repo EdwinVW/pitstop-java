@@ -175,11 +175,11 @@ public class NotificationWorker implements SmartLifecycle, MessageHandlerCallbac
     }
 
     /**
-     * Appends the text plus the platform line separator. The texts themselves contain literal {@code \n}s;
-     * the service runs on Linux in Docker, so both are {@code \n} there.
+     * Appends the text plus {@code \n}, also on Windows. The texts themselves contain literal {@code \n}s,
+     * so the platform line separator would mix line endings in one mail.
      */
     private static void appendLine(StringBuilder builder, String text) {
-        builder.append(text).append(System.lineSeparator());
+        builder.append(text).append('\n');
     }
 
     private static <T> T toEvent(JsonNode messageObject, Class<T> eventType) {

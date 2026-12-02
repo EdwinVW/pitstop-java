@@ -6,6 +6,9 @@
 Dockerfile text eol=lf
 *.Dockerfile text eol=lf
 
+# Golden files are compared byte for byte: always LF, also on a Windows checkout.
+**/golden/** text eol=lf
+
 # Language-aware diffs.
 *.java diff=java
 *.html diff=html

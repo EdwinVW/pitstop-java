@@ -45,8 +45,8 @@ import org.springframework.dao.DataIntegrityViolationException;
  *
  * <p>The golden files in {@code src/test/resources/golden/} are the reviewed HTML bodies for the jobs and
  * customers in {@link #goldenJobs()} and {@link #goldenCustomer1()}/{@link #goldenCustomer2()}, at
- * 2026-11-26 13:50:00 (see docs/conventions.md, "Golden files"). The comparison relies on a "\n" line
- * separator (Linux/macOS), like the containers.
+ * 2026-11-26 13:50:00 (see docs/conventions.md, "Golden files"). The worker writes "\n" line
+ * separators on every platform, and .gitattributes keeps the golden files LF on a Windows checkout.
  */
 class InvoiceWorkerOutputTests {
 
