@@ -3,6 +3,7 @@ package nl.pitstop.workshopmanagementapi.domain.businessrules;
 import nl.pitstop.workshopmanagementapi.commands.PlanMaintenanceJob;
 import nl.pitstop.workshopmanagementapi.domain.entities.WorkshopPlanning;
 import nl.pitstop.workshopmanagementapi.domain.exceptions.BusinessRuleViolationException;
+import nl.pitstop.workshopmanagementapi.domain.valueobjects.LicenseNumber;
 
 /**
  * The business rules for planning a job in a workshop planning: static methods that take the planning as their
@@ -41,10 +42,11 @@ public final class WorkshopPlanningRules {
      */
     public static void numberOfParallelMaintenanceJobsOnAVehicleMustNotExceedOne(
             WorkshopPlanning planning, PlanMaintenanceJob command) {
-        // Known issue: an ordinal, case-sensitive string comparison of the license numbers ("ab-12-cd" is
-        // another vehicle than "AB-12-CD").
+        // Both sides are LicenseNumber values (upper case), so "ab-12-cd" is the same vehicle as "AB-12-CD".
+        // An invalid license number throws an InvalidValueException here.
+        LicenseNumber licenseNumber = LicenseNumber.create(command.vehicleInfo().licenseNumber());
         boolean vehicleIsBusy = planning.getJobs().stream()
-                .anyMatch(j -> j.getVehicle().getId().value().equals(command.vehicleInfo().licenseNumber())
+                .anyMatch(j -> j.getVehicle().getId().equals(licenseNumber)
                         && j.getPlannedTimeslot().overlapsWith(command.startTime(), command.endTime()));
         if (vehicleIsBusy) {
             throw new BusinessRuleViolationException(

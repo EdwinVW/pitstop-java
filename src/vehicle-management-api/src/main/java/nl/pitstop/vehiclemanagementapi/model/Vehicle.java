@@ -19,8 +19,8 @@ import org.springframework.data.domain.Persistable;
  * {@code ownerId} is filled from the command.
  *
  * <p>Table and column names are explicit and PascalCase, and {@code PhysicalNamingStrategyStandardImpl}
- * (application.yml) keeps Hibernate from turning them into snake_case. The string columns are
- * {@code nvarchar}, because {@code hibernate.use_nationalized_character_data} is on.
+ * (application.yml) keeps Hibernate from turning them into snake_case. Hibernate doesn't quote them, so
+ * PostgreSQL folds them to the lowercase names of the schema ({@code vehicle}, {@code licensenumber}).
  */
 @Entity
 @Table(name = "Vehicle")

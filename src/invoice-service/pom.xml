@@ -70,14 +70,14 @@
             <version>${opentelemetry-instrumentation.version}</version>
         </dependency>
 
-        <!-- JdbcClient (plain SQL, ADR-0002) + the SQL Server driver. -->
+        <!-- JdbcClient (plain SQL, ADR-0002) + the PostgreSQL JDBC driver (version managed by Spring Boot). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.microsoft.sqlserver</groupId>
-            <artifactId>mssql-jdbc</artifactId>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
 

@@ -1,7 +1,8 @@
 # Local development (default profile): infrastructure from docker-compose.yml on localhost.
 spring:
   datasource:
-    url: jdbc:sqlserver://localhost:1434;databaseName=WorkshopManagement;encrypt=true;trustServerCertificate=true
+    # PostgreSQL's host port is 5433 (5432 inside the Compose network).
+    url: jdbc:postgresql://localhost:5433/WorkshopManagement
 
 pitstop:
   rabbitmq-handler:

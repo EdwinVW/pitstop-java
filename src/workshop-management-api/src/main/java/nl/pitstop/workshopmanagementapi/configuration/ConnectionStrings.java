@@ -20,9 +20,9 @@ public record ConnectionStrings(Connection eventStore, Connection workshopManage
     /**
      * One database connection.
      *
-     * @param url      the JDBC URL, incl. {@code databaseName=...}
-     * @param username SQL Server user name
-     * @param password SQL Server password
+     * @param url      the JDBC URL, {@code jdbc:postgresql://<host>:<port>/<database>}
+     * @param username PostgreSQL user name
+     * @param password PostgreSQL password
      */
     public record Connection(String url, String username, String password) {
     }

@@ -41,6 +41,9 @@ class TestConstantsTest {
         if (System.getProperty("pitstop.uitest.start-url") == null && System.getenv("PITSTOP_UITEST_STARTURL") == null) {
             assertThat(TestConstants.PITSTOP_START_URL).hasToString("http://localhost:7005");
         }
+        if (System.getProperty("pitstop.uitest.sql-url") == null && System.getenv("PITSTOP_UITEST_SQLURL") == null) {
+            assertThat(TestConstants.SQL_URL).isEqualTo("jdbc:postgresql://localhost:5433/postgres");
+        }
         assertThat(TestConstants.EVENT_PROCESSING_DELAY).hasSeconds(2);
         assertThat(TestConstants.DATABASE_CLEANUP_DELAY).hasSeconds(1);
     }

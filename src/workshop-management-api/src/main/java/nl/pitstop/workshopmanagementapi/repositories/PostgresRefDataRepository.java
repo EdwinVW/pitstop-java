@@ -13,23 +13,24 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /**
  * Read access to the reference data (customers and vehicles) in the {@code WorkshopManagement} read database, on
  * {@link JdbcClient} (plain SQL). This service only reads
- * that database: the WorkshopManagementEventHandler creates and fills it.
+ * that database: the WorkshopManagementEventHandler creates and fills it. Its tables and columns have lowercase
+ * names; the unquoted PascalCase names in the SQL below are folded to the same names by PostgreSQL.
  *
- * <p>A missing database (SQL Server error 4060, "Cannot open database ...") becomes a
+ * <p>A missing database (SQLState {@code 3D000}, "database ... does not exist") becomes a
  * {@link DatabaseNotCreatedException}; every other error is rethrown as is.
  *
  * <p>One singleton implements both interfaces. It holds no
  * state besides the {@link JdbcClient}, so it is thread-safe.
  */
-public class SqlServerRefDataRepository implements VehicleRepository, CustomerRepository {
+public class PostgresRefDataRepository implements VehicleRepository, CustomerRepository {
 
-    /** SQL Server error number "Cannot open database requested by the login". */
-    static final int DATABASE_NOT_FOUND = 4060;
+    /** PostgreSQL SQLState {@code invalid_catalog_name}: connecting to a database that does not exist. */
+    static final String DATABASE_NOT_FOUND = "3D000";
 
     private final JdbcClient jdbcClient;
 
     /** @param dataSource the (pooled) DataSource for the {@code WorkshopManagement} database */
-    public SqlServerRefDataRepository(DataSource dataSource) {
+    public PostgresRefDataRepository(DataSource dataSource) {
         this.jdbcClient = JdbcClient.create(dataSource);
     }
 
@@ -88,10 +89,10 @@ public class SqlServerRefDataRepository implements VehicleRepository, CustomerRe
     }
 
     /**
-     * A {@link DatabaseNotCreatedException} when the error is "database not found" (4060), otherwise the original
-     * exception.
+     * A {@link DatabaseNotCreatedException} when the error is "database not found" ({@code 3D000}), otherwise the
+     * original exception.
      *
-     * <p>The SQL Server error arrives wrapped: in Spring's {@code DataAccessException} (a failing query), or in a Hikari pool exception (a
+     * <p>The PostgreSQL error arrives wrapped: in Spring's {@code DataAccessException} (a failing query), or in a Hikari pool exception (a
      * failing connection; Hikari keeps the driver's exception as cause and as "next exception"). So the whole cause
      * chain and each {@link SQLException#getNextException()} chain is searched. The original error is kept as the
      * cause, so the log shows it.
@@ -111,7 +112,8 @@ public class SqlServerRefDataRepository implements VehicleRepository, CustomerRe
         for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
             if (cause instanceof SQLException sqlException) {
                 for (SQLException error = sqlException; error != null; error = error.getNextException()) {
-                    if (error.getErrorCode() == DATABASE_NOT_FOUND) {
+                    // equals on the constant: getSQLState() can be null.
+                    if (DATABASE_NOT_FOUND.equals(error.getSQLState())) {
                         return true;
                     }
                 }

@@ -1,9 +1,9 @@
 # Pitstop - Docker Compose definition.
 #
-# Infrastructure (RabbitMQ, SQL Server, MailDev, Seq) plus all services. Container data lives
+# Infrastructure (RabbitMQ, PostgreSQL, MailDev, Seq) plus all services. Container data lives
 # in ./.containerdata (relative to this file, git-ignored); delete it for a clean start.
 #
-# Demo secrets (SA password, RabbitMQ user) are inline on purpose.
+# Demo secrets (PostgreSQL password, RabbitMQ user) are inline on purpose.
 # They are not externalized yet.
 
 # Explicit project name, so the stack is named the same regardless of the folder it is
@@ -32,29 +32,31 @@ services:
       retries: 6
       start_period: 20s
 
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: sqlserver
+  # One PostgreSQL server for all services, with one database per service; the services create
+  # their own database at startup (ADR-0007). Official multi-architecture image, so it runs natively
+  # on arm64 (Apple Silicon) and x64.
+  postgres:
+    image: postgres:18.7-trixie
+    container_name: postgres
     volumes:
-      - ./.containerdata/sqlserver/data:/var/opt/mssql/data
-      - ./.containerdata/sqlserver/log:/var/opt/mssql/log
-      - ./.containerdata/sqlserver/secrets:/var/opt/mssql/secrets
-      - ./.containerdata/sqlserver/backups:/var/opt/mssql/backups
+      # Since PostgreSQL 18 the image keeps its data in a version-specific folder below /var/lib/postgresql
+      # (e.g. 18/docker), so a later major-version upgrade can run next to the old data.
+      - ./.containerdata/postgres:/var/lib/postgresql
     ports:
-      - "1434:1433"
+      # 5433 on the host, so a locally installed PostgreSQL (5432) doesn't get in the way.
+      - "5433:5432"
     environment:
-      - ACCEPT_EULA=Y
-      - MSSQL_PID=Developer
-      - MSSQL_SA_PASSWORD=8jkGh47hnDw89H@q8LN2
-    # See the rabbitmq healthcheck. sqlcmd (mssql-tools18) ships with the image;
-    # -C trusts the self-signed server certificate. `$$` escapes `$` for Compose, so the
-    # variable is expanded inside the container.
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=8jkGh47hnDw89H@q8LN2
+    # See the rabbitmq healthcheck. -h localhost (TCP): during first-time initialization the image runs a
+    # temporary server on the Unix socket only, so the check stays unhealthy until the real server accepts
+    # connections.
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' > /dev/null"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -h localhost"]
       interval: 10s
-      timeout: 10s
+      timeout: 5s
       retries: 10
-      start_period: 30s
+      start_period: 10s
 
   mailserver:
     image: maildev/maildev:1.1.0
@@ -81,7 +83,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
     ports:
       - "5000"
@@ -106,7 +108,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
     ports:
       - "5100"
@@ -131,7 +133,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
     ports:
       - "5200"
@@ -178,7 +180,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
     environment:
       - SPRING_PROFILES_ACTIVE=prod
@@ -192,7 +194,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
       # mailserver has no healthcheck in the infra compose, so it can only be "started".
       mailserver:
@@ -227,7 +229,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
       # mailserver has no healthcheck in the infra compose, so it can only be "started".
       mailserver:

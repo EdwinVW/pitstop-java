@@ -104,8 +104,8 @@ Unit tests live in the service itself (`src/test/java`).
 - **Profiles** per environment:
   - `application.yml` sets `spring.application.name` to the **service name** (e.g. `CustomerManagementAPI`), which is also the `service.name` in Seq, and `spring.profiles.default: dev`.
   - Workers (no web server) also set `spring.main.keep-alive: true`.
-  - `application-dev.yml`: localhost, SQL Server on port **1434**, Seq on `localhost:5341`.
-  - `application-prod.yml`: the Compose host names `sqlserver` (port 1433), `rabbitmq` and `logserver`.
+  - `application-dev.yml`: localhost, PostgreSQL on port **5433**, Seq on `localhost:5341`.
+  - `application-prod.yml`: the Compose host names `postgres` (port 5432), `rabbitmq` and `logserver`.
   - Docker Compose sets `SPRING_PROFILES_ACTIVE=prod`.
 - **Own settings** live under the `pitstop` prefix in kebab-case, e.g. `pitstop.rabbitmq-publisher.*`, `pitstop.rabbitmq-handler.*`, `pitstop.email.*`, `pitstop.time.check-interval`. A service's own settings are records annotated with `@ConfigurationProperties("pitstop.x")`, picked up by `@ConfigurationPropertiesScan` on the application class.
 - **`RabbitMqSettings` is bound with the `Binder`**, not with `@ConfigurationProperties`: the record lives in the Spring-free messaging library (so it cannot carry the annotation), and `@ConfigurationProperties` on a `@Bean` method binds through setters, which a record does not have. `Binder` binds through the constructor, with the same relaxed binding and environment overrides:
@@ -118,24 +118,27 @@ Unit tests live in the service itself (`src/test/java`).
   ```
 - **Environment variables** override settings through Spring's relaxed binding: dots become underscores, dashes are removed, all uppercase. `PITSTOP_RABBITMQPUBLISHER_HOST` sets `pitstop.rabbitmq-publisher.host`.
 - **Database names**: `CustomerManagement`, `VehicleManagement`, `WorkshopManagement`, `WorkshopManagementEventStore`, `Notification`, `Invoicing`.
-- **Secrets**: the demo credentials (SA password, `rabbitmquser`) stay inline in the config files and in `docker-compose.yml`, on purpose for the demo. They are not externalized yet.
+- **Secrets**: the demo credentials (PostgreSQL user `postgres` and its password, `rabbitmquser`) stay inline in the config files and in `docker-compose.yml`, on purpose for the demo. They are not externalized yet.
 
 ## 6. Database access
 
 - **JDBC URL format**:
   ```
-  jdbc:sqlserver://<host>:<port>;databaseName=<db>;encrypt=true;trustServerCertificate=true
+  jdbc:postgresql://<host>:<port>/<database>
   ```
-  e.g. `jdbc:sqlserver://localhost:1434;databaseName=CustomerManagement;encrypt=true;trustServerCertificate=true` (dev) or `jdbc:sqlserver://sqlserver:1433;databaseName=CustomerManagement;...` (prod).
-- **JPA services** (Customer, Vehicle, WorkshopManagementEventHandler): Spring Data JPA + Flyway, `spring.jpa.hibernate.ddl-auto=validate`, `spring.jpa.open-in-view=false`. The database itself is created on `master` (with retry) in a `FlywayMigrationStrategy` before Flyway migrates.
-  - Map tables and columns with explicit PascalCase names (`@Table(name = "Customer")`, `@Column(name = "CustomerId")`) and use `PhysicalNamingStrategyStandardImpl`, so Hibernate does not rename them to snake_case.
-  - Set **`spring.jpa.properties.hibernate.use_nationalized_character_data: true`**: the Flyway migrations create `nvarchar` columns, and without this setting Hibernate expects `varchar` and `ddl-auto=validate` fails.
+  e.g. `jdbc:postgresql://localhost:5433/CustomerManagement` (dev) or `jdbc:postgresql://postgres:5432/CustomerManagement` (prod). The database name is case-sensitive.
+- **Creating the database**: PostgreSQL has no `CREATE DATABASE IF NOT EXISTS`. Connect to the `postgres` maintenance database (derive its URL by replacing only the database part of the URL), check `pg_database`, run `CREATE DATABASE "<Name>"` (quoted, so the PascalCase name stays), and ignore SQLState `42P04`/`23505` from a concurrent create. Every service owns its copy of this code (`DatabaseInitializer`/`DbInitializer` in the JPA services, `PostgresDatabaseCreator` in the `JdbcClient` services).
+- **Names**: tables and columns are unquoted PascalCase everywhere (DDL, `@Table`/`@Column`, SQL), so PostgreSQL stores them in lowercase (`customer`, `customerid`). Never quote a table or column name.
+- **JPA services** (Customer, Vehicle, WorkshopManagementEventHandler): Spring Data JPA + Flyway, `spring.jpa.hibernate.ddl-auto=validate`, `spring.jpa.open-in-view=false`. The database itself is created (with retry) in a `FlywayMigrationStrategy` before Flyway migrates.
+  - Map tables and columns with explicit PascalCase names (`@Table(name = "Customer")`, `@Column(name = "CustomerId")`) and use `PhysicalNamingStrategyStandardImpl`, so Hibernate does not rename them to snake_case. Hibernate doesn't quote them, so they match the lowercase names of the schema.
+  - Column types in the migrations: `varchar(n)` for keys, `text` for other strings, `uuid` for `UUID`, `timestamp` for `LocalDateTime`.
   - **Entities with client-assigned ids implement `Persistable<ID>`** (a `@Transient boolean isNew = true`, reset in `@PostLoad`/`@PostPersist`; the EventHandler has a reusable `AssignedIdEntity` base class). Without it, Spring Data's `save` sees a non-null id and calls `merge`, which turns the insert of a duplicate key into a silent UPDATE instead of a key violation. Mark `getId()`/`isNew()` with `@JsonIgnore` when the entity is returned as JSON.
-  - **Look up by a client-assigned key with a derived `findBy<Key>` query, not `findById`**, whenever the entity is returned to the client: `Optional<Customer> findByCustomerId(String customerId)`. SQL Server compares case-insensitively, and `findById` (`EntityManager.find`) fills the key of the returned entity with the *requested* value, so `GET .../3F8A...` would echo `3F8A...` instead of the stored `3f8a...`. A derived query reads the key from the row.
+  - **Look up by a client-assigned key with a derived `findBy<Key>` query, not `findById`**, whenever the entity is returned to the client: `Optional<Customer> findByCustomerId(String customerId)`. `findById` (`EntityManager.find`) fills the key of the returned entity with the *requested* value instead of the stored one; a derived query reads the key from the row. PostgreSQL compares case-sensitively, so values used in lookups must be normalized before they are stored (license numbers are upper-cased).
   - **Use `saveAndFlush`** where a key violation must be handled inside a `try`: the flush runs the SQL in the repository call, so a key violation arrives as `DataIntegrityViolationException` inside the `try` (and not later, at commit).
   - Workers wrap each message's database work in one transaction (`TransactionOperations.executeWithoutResult`).
 - **More than one DataSource** (the WorkshopManagementAPI: event store + read model): Boot auto-configures only one, so build them yourself from a settings record per connection with `url`, `username` and `password` (a JDBC URL does not carry credentials), under `pitstop.connection-strings.<name>.*`. The URL goes in the profile files, the credentials in `application.yml`. The environment variables follow relaxed binding: `PITSTOP_CONNECTIONSTRINGS_EVENTSTORE_URL`, `PITSTOP_CONNECTIONSTRINGS_WORKSHOPMANAGEMENT_URL`, plus `_USERNAME` / `_PASSWORD`. Give each `HikariDataSource` a pool name, inject them with `@Qualifier`, and create a `JdbcClient` per repository; with two DataSources and none `@Primary`, Boot's single-DataSource auto-configurations back off, and the health endpoint checks both.
-- **`JdbcClient` services** (WorkshopManagementAPI, Invoice, Notification): create the database and tables in code, with retry. SQL uses `:Name` parameters, bound explicitly with `.param("Name", value)`.
+- **`JdbcClient` services** (WorkshopManagementAPI, Invoice, Notification): create the database and tables in code, with retry (`CREATE TABLE IF NOT EXISTS`). SQL uses `:Name` parameters, bound explicitly with `.param("Name", value)`; `insert into`/`delete from` (PostgreSQL requires `into` and `from`), `true`/`false` for `boolean` columns.
+- **Transactions**: PostgreSQL aborts a transaction after an error. Never catch a database error and continue in the same transaction; roll back first.
 
 ## 7. Health checks
 

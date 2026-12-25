@@ -2,7 +2,7 @@
 actor "Garage Employee" as Employee
 participant WebApp
 participant "Workshop Mgmt API" as API
-database "Event Store\n(SQL Server)" as ES
+database "Event Store\n(PostgreSQL)" as ES
 queue "RabbitMQ" as MQ
 
 Employee -> WebApp : Mark job as finished

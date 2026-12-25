@@ -29,7 +29,7 @@ All inter-service communication is asynchronous and event-driven via RabbitMQ:
 
 ### Database-per-service
 
-Each service has its own logical database on the shared SQL Server instance:
+Each service has its own database on the shared PostgreSQL server ([ADR-0007](../adr/0007-postgresql-as-single-database-platform.md)):
 
 | Service | Database | ORM / Data Access |
 |---------|----------|-------------------|
@@ -45,7 +45,48 @@ The split between JPA (CRUD services and the read-model) and plain SQL with `Jdb
 
 ### Automatic Database Creation
 
-All databases are automatically created on first startup. For the JPA services, the database is created (on `master`) before Flyway runs its migrations; the `JdbcClient` services create their database and tables in code. Both retry while SQL Server is not yet available. The event-store database (`WorkshopManagementEventStore`) is created by the WorkshopManagementAPI.
+All databases are automatically created on first startup. PostgreSQL has no `CREATE DATABASE IF NOT EXISTS`, so every service connects to the `postgres` maintenance database first, checks `pg_database`, and runs `CREATE DATABASE "<Name>"` when needed. The name is quoted, so the database keeps its PascalCase name (`CustomerManagement`); a concurrent create by another instance (SQLState `42P04` or `23505`) is ignored.
+
+- **JPA services**: a `FlywayMigrationStrategy` (`DatabaseInitializer` / `DbInitializer`) creates the database before Flyway runs the migrations; Hibernate (`ddl-auto=validate`) then checks the mapping against the migrated schema.
+- **`JdbcClient` services**: `PostgresDatabaseCreator` creates the database; the repository then runs `CREATE TABLE IF NOT EXISTS`.
+- Both retry while PostgreSQL is not yet available. The event-store database (`WorkshopManagementEventStore`) is created by the WorkshopManagementAPI.
+
+### Naming
+
+PostgreSQL folds unquoted names to lowercase. All tables and columns therefore have **lowercase names without separators** (`customer`, `licensenumber`):
+
+- The Flyway migrations, the JPA mapping (`@Table(name = "Customer")`, `@Column(name = "CustomerId")` with `PhysicalNamingStrategyStandardImpl`) and the `JdbcClient` SQL (`select * from Customer where CustomerId = :CustomerId`) all use unquoted PascalCase, which PostgreSQL folds to the same names.
+- `JdbcClient`'s row mapping matches the lowercase column names to the camelCase record components (`customerid` → `customerId`).
+- Never quote a table or column name in hand-written SQL (`"Customer"` is a different, non-existing table). Database names are the exception: they are PascalCase and quoted (`"CustomerManagement"`).
+
+### Data Types
+
+- Text uses `varchar(n)` when there is a maximum length and `text` otherwise. PostgreSQL text is always Unicode, so non-Latin characters and emoji are stored correctly.
+- Ids generated as GUIDs in the read model use `uuid`.
+- Flags use `boolean` (literals `true`/`false`; PostgreSQL doesn't cast an integer to a boolean).
+- Money uses `numeric`.
+- Date and time values are `LocalDateTime` in Java and `timestamp` (without time zone) in the database: job start/end times, the invoice date and the event store `Timestamp` are wall-clock times.
+
+### SQL Conventions (`JdbcClient`)
+
+- Named `:Name` parameters, bound with `.param("Name", value)`.
+- `insert into` and `delete from`: PostgreSQL requires `into` and `from`.
+- PostgreSQL aborts a transaction after an error: never catch a database error and continue in the same transaction. The event store rolls back in a `finally`; the EventHandler handles a duplicate key after the rollback of the message's transaction.
+- String comparison is case-sensitive. All lookups are on generated ids or values that flow unchanged through events; license numbers are normalized to upper case by the VehicleManagementAPI and the WorkshopManagementAPI (`LicenseNumber` value object).
+- There are no cross-database queries; tooling such as the UI test's `DatabaseCleaner` opens one connection per database.
+
+### Connection Strings
+
+Format: `jdbc:postgresql://<host>:<port>/<database>`, with user `postgres` and the demo password (see `docker-compose.yml`). The `dev` profile uses `localhost:5433`, the `prod` profile (Docker Compose) `postgres:5432`. The URL of the maintenance database is derived by replacing only the database part of the URL (keeping the parameters), never by string replacement of the database name.
+
+### Inspecting the Databases
+
+The PostgreSQL server is reachable from the host on `localhost:5433` (5433, so a locally installed PostgreSQL on 5432 doesn't get in the way). To look at the data:
+
+- `docker exec -it postgres psql -U postgres -d <database>` (`\l` lists the databases, `\dt` the tables, `\d <table>` a table definition), or
+- a PostgreSQL client such as the PostgreSQL extension for VS Code or DBeaver, with user `postgres` and the password from `docker-compose.yml`.
+
+Because names are lowercase (see [Naming](#naming)), unquoted SQL such as `select * from Customer` works; the database name is case-sensitive (`-d CustomerManagement`).
 
 ## 8.3 Logging and Observability
 
@@ -59,7 +100,7 @@ All databases are automatically created on first startup. For the JPA services, 
 
 - API services and the WebApp expose a health-check endpoint at `/hc`.
 - Implemented using Spring Boot Actuator (only the `health` endpoint is exposed, mapped to `/hc`).
-- Services with SQL Server dependencies also check database connectivity.
+- Services with a database also check database connectivity (Actuator's `DataSourceHealthIndicator`; the WorkshopManagementAPI checks both its databases).
 - Docker `HEALTHCHECK` statements call the `/hc` endpoint every 30 seconds:
   ```
   HEALTHCHECK --interval=30s --timeout=3s --retries=1 CMD curl --silent --fail http://localhost:5100/hc || exit 1
@@ -69,10 +110,10 @@ All databases are automatically created on first startup. For the JPA services, 
 
 - **Library**: No resilience library. Startup retries use a small hand-written `Retry` helper in the `infrastructure-messaging` library; the WebApp uses the `RetryTemplate` from Spring Framework 7 core (`org.springframework.core.retry`) plus a try/catch fallback. See [ADR-0003](../adr/0003-java-as-implementation-platform.md).
 - **Where applied**:
-  - Database connections (SQL Server startup can be slow).
+  - Database connections (PostgreSQL might not be ready at startup).
   - Message broker connections (RabbitMQ might not be ready at startup).
   - HTTP calls from WebApp to backend APIs (with fallback to offline page after max retries).
-- **Pattern**: Fixed-delay retry. Services log that they are unable to connect to RabbitMQ / SQL Server and will retry during startup until dependencies are available.
+- **Pattern**: Fixed-delay retry. Services log that they are unable to connect to RabbitMQ / PostgreSQL and will retry during startup until dependencies are available.
 
 ## 8.6 Mapping
 

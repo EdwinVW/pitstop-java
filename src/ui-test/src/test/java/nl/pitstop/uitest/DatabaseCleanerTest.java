@@ -1,27 +1,52 @@
 package nl.pitstop.uitest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Offline guard: the cleaner and {@code scripts/clear-databases.sql} must not drift apart. */
+/** Offline guard for the parts of the {@link DatabaseCleaner} that need no database. */
 class DatabaseCleanerTest {
 
-    // Maven runs the tests with ui-test/ as working directory.
-    private static final Path CLEAR_DATABASES_SCRIPT = Path.of("..", "scripts", "clear-databases.sql");
+    @Test
+    void tablesPerDatabase_CoverAllPitstopDatabases() {
+        assertThat(DatabaseCleaner.TABLES_PER_DATABASE).containsOnlyKeys(
+                "CustomerManagement", "Invoicing", "Notification", "VehicleManagement", "WorkshopManagement",
+                "WorkshopManagementEventStore");
+    }
 
     @Test
-    void deleteStatements_MatchClearDatabasesScript() throws IOException {
-        List<String> scriptStatements = Files.readAllLines(CLEAR_DATABASES_SCRIPT).stream()
-                .map(String::strip)
-                .filter(line -> !line.isEmpty() && !line.startsWith("--"))
-                .map(line -> line.endsWith(";") ? line.substring(0, line.length() - 1) : line)
-                .toList();
+    void tablesPerDatabase_ChildTablesBeforeTheirParents() {
+        // The only foreign keys: MaintenanceJob → Customer/Vehicle (read model), WorkshopPlanningEvent → WorkshopPlanning.
+        assertThat(DatabaseCleaner.TABLES_PER_DATABASE.get("WorkshopManagement"))
+                .containsExactly("MaintenanceJob", "Vehicle", "Customer");
+        assertThat(DatabaseCleaner.TABLES_PER_DATABASE.get("WorkshopManagementEventStore"))
+                .containsExactly("WorkshopPlanningEvent", "WorkshopPlanning");
+    }
 
-        assertThat(DatabaseCleaner.DELETE_STATEMENTS).containsExactlyElementsOf(scriptStatements);
+    @Test
+    void deleteStatements_OnePerTable_InOrder() {
+        assertThat(DatabaseCleaner.deleteStatements(List.of("Invoice", "Customer")))
+                .containsExactly("delete from Invoice", "delete from Customer");
+    }
+
+    @Test
+    void databaseUrl_MaintenanceUrl_PointsAtTheDatabase() {
+        assertThat(DatabaseCleaner.databaseUrl("jdbc:postgresql://localhost:5433/postgres", "Invoicing"))
+                .isEqualTo("jdbc:postgresql://localhost:5433/Invoicing");
+    }
+
+    @Test
+    void databaseUrl_UrlWithParameters_KeepsTheParameters() {
+        assertThat(DatabaseCleaner.databaseUrl("jdbc:postgresql://localhost:5433/postgres?sslmode=disable", "Invoicing"))
+                .isEqualTo("jdbc:postgresql://localhost:5433/Invoicing?sslmode=disable");
+    }
+
+    @Test
+    void databaseUrl_OtherDatabaseUrl_Throws() {
+        assertThatThrownBy(() -> DatabaseCleaner.databaseUrl("jdbc:mysql://localhost:3306/postgres", "Invoicing"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("jdbc:postgresql://<host>:<port>/<database>");
     }
 }

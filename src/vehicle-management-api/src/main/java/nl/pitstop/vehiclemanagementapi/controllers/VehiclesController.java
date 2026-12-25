@@ -2,6 +2,7 @@ package nl.pitstop.vehiclemanagementapi.controllers;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -62,9 +63,10 @@ public class VehiclesController {
 
     @GetMapping("/{licenseNumber}")
     public ResponseEntity<Vehicle> getByLicenseNumber(@PathVariable String licenseNumber) {
-        // The comparison runs in SQL Server, so with the default (case-insensitive) collation "ab-123-c"
-        // finds "AB-123-C", and the stored "AB-123-C" is returned (see VehicleRepository.findByLicenseNumber for why not findById).
-        return vehicleRepository.findByLicenseNumber(licenseNumber)
+        // PostgreSQL compares case-sensitively, and license numbers are stored in upper case (see register), so the
+        // requested value is upper-cased too: "ab-123-c" finds "AB-123-C" (see VehicleRepository.findByLicenseNumber
+        // for why not findById).
+        return vehicleRepository.findByLicenseNumber(normalizeLicenseNumber(licenseNumber))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -73,6 +75,9 @@ public class VehiclesController {
      * Registers a vehicle. Returns 201 with the vehicle, 400 with a plain-text message when the license
      * number has the wrong format (or 400 without a body when the body cannot be read), and 500 when the
      * vehicle cannot be stored (e.g. a duplicate license number).
+     *
+     * <p>The license number is stored, published and returned in upper case (see
+     * {@link #normalizeLicenseNumber}); the 400 message shows the value as sent.
      *
      * <p>The return type is {@code ResponseEntity<?>} because the body is either a {@link Vehicle} or the
      * error text.
@@ -93,8 +98,11 @@ public class VehiclesController {
                         .formatted(command.licenseNumber()));
             }
 
+            // normalize: from here on, only the upper-case license number is used (entity, event, Location)
+            RegisterVehicle normalizedCommand = withNormalizedLicenseNumber(command);
+
             // insert vehicle
-            Vehicle vehicle = Vehicle.createFrom(command);
+            Vehicle vehicle = Vehicle.createFrom(normalizedCommand);
             // saveAndFlush, so the INSERT (and a primary-key violation) happens here, inside the try;
             // see Vehicle.isNew() for why this always inserts.
             vehicleRepository.saveAndFlush(vehicle);
@@ -102,7 +110,7 @@ public class VehiclesController {
             // send event
             // Known issue: the event is published after the save without an outbox, so a failing
             // publish leaves a stored vehicle without an event and returns 500 (a dual write).
-            VehicleRegistered event = VehicleRegistered.createFrom(command);
+            VehicleRegistered event = VehicleRegistered.createFrom(normalizedCommand);
             messagePublisher.publishMessage(event.messageType(), event, "");
 
             // return result: 201 with the absolute URL of the new vehicle (as CreatedAtRoute does)
@@ -133,5 +141,21 @@ public class VehiclesController {
      */
     static boolean isValidLicenseNumber(String licenseNumber) {
         return LICENSE_NUMBER.matcher(licenseNumber).find();
+    }
+
+    /**
+     * The license number in upper case. PostgreSQL compares strings case-sensitively, so license numbers are
+     * normalized before they are stored and looked up: a lookup in any case finds the vehicle, and the downstream
+     * services receive the same value in the {@code VehicleRegistered} event. {@code Locale.ROOT}, so the
+     * result doesn't depend on the server's locale (e.g. the Turkish dotless i).
+     */
+    static String normalizeLicenseNumber(String licenseNumber) {
+        return licenseNumber.toUpperCase(Locale.ROOT);
+    }
+
+    /** The same command, with the license number normalized (see {@link #normalizeLicenseNumber}). */
+    private static RegisterVehicle withNormalizedLicenseNumber(RegisterVehicle command) {
+        return new RegisterVehicle(command.messageId(), command.messageType(),
+                normalizeLicenseNumber(command.licenseNumber()), command.brand(), command.type(), command.ownerId());
     }
 }

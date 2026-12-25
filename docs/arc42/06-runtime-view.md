@@ -10,7 +10,7 @@ A garage employee registers a new customer through the web application.
 
 1. Employee submits the customer form in the WebApp.
 2. WebApp sends a `RegisterCustomer` command to the Customer Management API via HTTP.
-3. The API persists the customer to SQL Server and publishes a `CustomerRegistered` event to RabbitMQ.
+3. The API persists the customer to PostgreSQL and publishes a `CustomerRegistered` event to RabbitMQ.
 4. The WorkshopManagementEventHandler and NotificationService consume the event and cache the customer data in their local databases.
 
 ## 6.2 Plan a Maintenance Job

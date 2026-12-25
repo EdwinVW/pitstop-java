@@ -30,14 +30,15 @@ public final class TestConstants {
     public static final Duration DATABASE_CLEANUP_DELAY = Duration.ofSeconds(1);
 
     /**
-     * The JDBC URL of the SQL Server the database cleaner connects to ({@code localhost:1434}).
-     * {@code encrypt=true;trustServerCertificate=true} follows the JDBC convention of the services.
+     * The JDBC URL of the PostgreSQL maintenance database the database cleaner connects to first
+     * ({@code localhost:5433}, the host port of Docker Compose). The cleaner derives the URL of each Pitstop
+     * database from it.
      */
     public static final String SQL_URL = setting("pitstop.uitest.sql-url", "PITSTOP_UITEST_SQLURL",
-            "jdbc:sqlserver://localhost:1434;encrypt=true;trustServerCertificate=true");
+            "jdbc:postgresql://localhost:5433/postgres");
 
     public static final String SQL_USERNAME =
-            setting("pitstop.uitest.sql-username", "PITSTOP_UITEST_SQLUSERNAME", "sa");
+            setting("pitstop.uitest.sql-username", "PITSTOP_UITEST_SQLUSERNAME", "postgres");
 
     // Demo credentials inline on purpose.
     public static final String SQL_PASSWORD =

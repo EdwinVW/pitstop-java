@@ -14,20 +14,16 @@ spring:
   datasource:
     # The WorkshopManagement read-model database (the URL is set per profile).
     # Demo credentials inline on purpose.
-    username: sa
+    username: postgres
     password: 8jkGh47hnDw89H@q8LN2
   jpa:
     hibernate:
       # The schema is owned by Flyway (db/migration); Hibernate only checks that the mapping matches it.
       ddl-auto: validate
       naming:
-        # Use the @Table/@Column names as-is (PascalCase, as in the Flyway migration), no snake_case.
+        # Use the explicit PascalCase @Table/@Column names as-is (Boot's default would make them snake_case).
+        # Hibernate doesn't quote them, so PostgreSQL folds them to the lowercase names of the schema.
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
-    properties:
-      hibernate:
-        # Strings are nvarchar in the schema; map String to NVARCHAR so the validation matches
-        # (and parameters are bound as Unicode).
-        use_nationalized_character_data: true
 
 pitstop:
   # RabbitMQ handler settings (the host is set per profile).

@@ -27,7 +27,7 @@
 
 | ID | Scenario | Measure |
 |----|----------|---------|
-| R1 | SQL Server is slow to start during `docker compose up`. | Services retry database connections with a fixed delay (hand-written `Retry` helper). After SQL Server is ready, services connect successfully without manual intervention. |
+| R1 | PostgreSQL is not yet ready during `docker compose up` (first-time initialization of the data folder). | Services retry database connections with a fixed delay (hand-written `Retry` helper). After PostgreSQL is ready, services connect successfully without manual intervention. |
 | R2 | RabbitMQ is temporarily unavailable. | Services retry the initial message broker connection (up to 9 times, 5 seconds apart). After that, the RabbitMQ client's automatic connection recovery restores lost connections. Publishing a message is not retried. |
 | R3 | The Customer Management API is offline when a maintenance job is being planned. | The Workshop Management bounded context operates autonomously using its local read-model (cached customer and vehicle data). |
 | R4 | The WebApp cannot reach a backend API after multiple retries. | After the retries (Spring `RetryTemplate`) are exhausted, the WebApp falls back to an offline page rather than showing an error to the user. |

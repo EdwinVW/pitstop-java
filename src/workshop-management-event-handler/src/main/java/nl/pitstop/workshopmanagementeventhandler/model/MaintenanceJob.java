@@ -49,7 +49,7 @@ public class MaintenanceJob extends AssignedIdEntity<UUID> {
     @Column(name = "Notes")
     private String notes;
 
-    // The date of StartTime at midnight, stored as a datetime2: a LocalDateTime, not a LocalDate.
+    // The date of StartTime at midnight, stored as a timestamp: a LocalDateTime, not a LocalDate.
     @Column(name = "WorkshopPlanningDate")
     private LocalDateTime workshopPlanningDate;
 

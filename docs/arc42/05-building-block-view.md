@@ -28,7 +28,7 @@ The entire Pitstop system decomposes into the following top-level building block
 | **Design approach** | CRUD with Spring Data JPA. Flyway migrates the database on startup (the database itself is created first if it does not exist). Maven project `customer-management-api/`. |
 | **Commands handled** | `RegisterCustomer` |
 | **Events published** | `CustomerRegistered` |
-| **Database** | `CustomerManagement` (SQL Server) |
+| **Database** | `CustomerManagement` (PostgreSQL) |
 
 ### Vehicle Management API
 
@@ -39,7 +39,7 @@ The entire Pitstop system decomposes into the following top-level building block
 | **Design approach** | CRUD with Spring Data JPA. Flyway migrates the database on startup (the database itself is created first if it does not exist). Maven project `vehicle-management-api/`. |
 | **Commands handled** | `RegisterVehicle` |
 | **Events published** | `VehicleRegistered` |
-| **Database** | `VehicleManagement` (SQL Server) |
+| **Database** | `VehicleManagement` (PostgreSQL) |
 
 ### Workshop Management API
 
@@ -68,7 +68,7 @@ The entire Pitstop system decomposes into the following top-level building block
 | **Responsibility** | Sends email notifications to customers who have a maintenance job planned for the current day. |
 | **Events handled** | `CustomerRegistered`, `DayHasPassed`, `MaintenanceJobPlanned`, `MaintenanceJobFinished` |
 | **External dependency** | SMTP (MailDev in development). |
-| **Database** | `Notification` (SQL Server, `JdbcClient`) — caches customer and job data. Maven project `notification-service/`. |
+| **Database** | `Notification` (PostgreSQL, `JdbcClient`) — caches customer and job data. Maven project `notification-service/`. |
 
 ### Invoice Service
 
@@ -77,7 +77,7 @@ The entire Pitstop system decomposes into the following top-level building block
 | **Responsibility** | Creates and emails invoices for finished maintenance jobs. Invoices are HTML emails sent to PrestoPrint (fictitious). |
 | **Events handled** | `CustomerRegistered`, `DayHasPassed`, `MaintenanceJobPlanned`, `MaintenanceJobFinished` |
 | **External dependency** | SMTP (MailDev in development). |
-| **Database** | `Invoicing` (SQL Server, `JdbcClient`) — caches customer and job data. Maven project `invoice-service/`. |
+| **Database** | `Invoicing` (PostgreSQL, `JdbcClient`) — caches customer and job data. Maven project `invoice-service/`. |
 
 ### Time Service
 

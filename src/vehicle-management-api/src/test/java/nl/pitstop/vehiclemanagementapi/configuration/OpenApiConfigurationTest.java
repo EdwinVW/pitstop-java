@@ -23,7 +23,7 @@ class OpenApiConfigurationTest {
 
     @Test
     void applicationYml_SwaggerUiLabel_IsVehicleManagement() throws IOException {
-        // Read application.yml directly: starting the Spring context would need SQL Server and RabbitMQ.
+        // Read application.yml directly: starting the Spring context would need PostgreSQL and RabbitMQ.
         List<PropertySource<?>> sources = new YamlPropertySourceLoader()
                 .load("application.yml", new ClassPathResource("application.yml"));
 

@@ -2,10 +2,10 @@
 pitstop:
   connection-strings:
     event-store:
-      # SQL Server's host port is 1434 (1433 inside the Compose network).
-      url: jdbc:sqlserver://localhost:1434;databaseName=WorkshopManagementEventStore;encrypt=true;trustServerCertificate=true
+      # PostgreSQL's host port is 5433 (5432 inside the Compose network).
+      url: jdbc:postgresql://localhost:5433/WorkshopManagementEventStore
     workshop-management:
-      url: jdbc:sqlserver://localhost:1434;databaseName=WorkshopManagement;encrypt=true;trustServerCertificate=true
+      url: jdbc:postgresql://localhost:5433/WorkshopManagement
   rabbitmq-publisher:
     host: localhost
 

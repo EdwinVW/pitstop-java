@@ -13,7 +13,7 @@ The primary deployment model is Docker Compose. All services and infrastructure 
 | Container | Image | Ports (host:container) |
 |-----------|-------|----------------------|
 | rabbitmq | `rabbitmq:3-management-alpine` | 15672:15672 (management UI), 5672:5672 (AMQP) |
-| sqlserver | `mcr.microsoft.com/mssql/server:2022-latest` | 1434:1433 |
+| postgres | `postgres:18.7-trixie` | 5433:5432 |
 | mailserver | `maildev/maildev:1.1.0` | 25:25 (SMTP), 4000:80 (web UI) |
 | logserver | `datalust/seq:latest` | 5341:80 |
 | vehiclemanagementapi | `pitstop-java/vehiclemanagementapi:1.0` | 5000 (dynamic) |
@@ -28,7 +28,7 @@ The primary deployment model is Docker Compose. All services and infrastructure 
 
 ### Data Volumes
 
-SQL Server, RabbitMQ, and other stateful services mount volumes under `src/.containerdata/` (next to `docker-compose.yml`, git-ignored) for data persistence across restarts.
+PostgreSQL, RabbitMQ, and other stateful services mount volumes under `src/.containerdata/` (next to `docker-compose.yml`, git-ignored) for data persistence across restarts.
 
 ## 7.2 Docker Image Build
 

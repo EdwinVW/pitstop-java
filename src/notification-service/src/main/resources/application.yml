@@ -14,7 +14,7 @@ spring:
   datasource:
     # The URL is set per profile.
     # Demo credentials inline on purpose.
-    username: sa
+    username: postgres
     password: 8jkGh47hnDw89H@q8LN2
 
 pitstop:

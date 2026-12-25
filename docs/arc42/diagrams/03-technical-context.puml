@@ -14,7 +14,7 @@ System_Boundary(pitstop, "Pitstop System") {
     Container(workshopapi, "Workshop Mgmt API", "Spring Boot (Spring MVC)", "Manages maintenance jobs (DDD + ES). Port 5200")
 
     ContainerQueue(rabbitmq, "RabbitMQ", "RabbitMQ 3", "Message broker. Port 5672")
-    ContainerDb(sqlserver, "SQL Server", "SQL Server 2022", "Per-service databases. Port 1434")
+    ContainerDb(postgres, "PostgreSQL", "PostgreSQL 18", "Per-service databases. Port 5433")
     Container(seq, "Seq", "Log Server", "Centralized structured logging. Port 5341")
     System_Ext(maildev, "MailDev", "Test SMTP/POP3 server. Ports 25/4000")
 
@@ -36,10 +36,10 @@ Rel(customerapi, rabbitmq, "Publishes events", "AMQP")
 Rel(vehicleapi, rabbitmq, "Publishes events", "AMQP")
 Rel(workshopapi, rabbitmq, "Publishes events", "AMQP")
 
-' API layer -> SQL Server
-Rel(customerapi, sqlserver, "Reads/Writes", "TCP/TDS")
-Rel(vehicleapi, sqlserver, "Reads/Writes", "TCP/TDS")
-Rel(workshopapi, sqlserver, "Reads/Writes", "TCP/TDS")
+' API layer -> PostgreSQL
+Rel(customerapi, postgres, "Reads/Writes", "TCP/PostgreSQL")
+Rel(vehicleapi, postgres, "Reads/Writes", "TCP/PostgreSQL")
+Rel(workshopapi, postgres, "Reads/Writes", "TCP/PostgreSQL")
 
 ' RabbitMQ -> workers
 Rel(rabbitmq, workshopeh, "Delivers events", "AMQP")
@@ -47,10 +47,10 @@ Rel(rabbitmq, notification, "Delivers events", "AMQP")
 Rel(rabbitmq, invoice, "Delivers events", "AMQP")
 Rel(rabbitmq, auditlog, "Delivers events", "AMQP")
 
-' Workers -> SQL Server
-Rel(workshopeh, sqlserver, "Reads/Writes", "TCP/TDS")
-Rel(notification, sqlserver, "Reads/Writes", "TCP/TDS")
-Rel(invoice, sqlserver, "Reads/Writes", "TCP/TDS")
+' Workers -> PostgreSQL
+Rel(workshopeh, postgres, "Reads/Writes", "TCP/PostgreSQL")
+Rel(notification, postgres, "Reads/Writes", "TCP/PostgreSQL")
+Rel(invoice, postgres, "Reads/Writes", "TCP/PostgreSQL")
 
 ' TimeService -> RabbitMQ
 Rel(timeservice, rabbitmq, "Publishes events", "AMQP")

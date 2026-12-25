@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * End-to-end scenario against a running Pitstop stack (WebApp on {@link TestConstants#PITSTOP_START_URL}, SQL Server
+ * End-to-end scenario against a running Pitstop stack (WebApp on {@link TestConstants#PITSTOP_START_URL}, PostgreSQL
  * on {@link TestConstants#SQL_URL}). Tagged {@code e2e}, so it only runs with {@code mvn test -Dgroups=e2e}.
  */
 @Tag("e2e")

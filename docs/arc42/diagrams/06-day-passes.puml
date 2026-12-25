@@ -3,7 +3,7 @@ participant "Time Service" as TS
 queue "RabbitMQ" as MQ
 participant "Notification Service" as NS
 participant "Invoice Service" as IS
-database "SQL Server" as DB
+database "PostgreSQL" as DB
 participant "MailDev (SMTP)" as Mail
 
 TS -> MQ : Publish DayHasPassed

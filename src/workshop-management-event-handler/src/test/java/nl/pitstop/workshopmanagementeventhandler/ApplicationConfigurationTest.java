@@ -15,7 +15,7 @@ class ApplicationConfigurationTest {
 
     @Test
     void applicationYml_ApplicationName_IsTheProjectName() throws IOException {
-        // Read application.yml directly: starting the Spring context would need SQL Server and RabbitMQ.
+        // Read application.yml directly: starting the Spring context would need PostgreSQL and RabbitMQ.
         List<PropertySource<?>> sources = new YamlPropertySourceLoader()
                 .load("application.yml", new ClassPathResource("application.yml"));
 

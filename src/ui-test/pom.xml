@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <!--
-        The Spring Boot parent is used ONLY for version management (JUnit, AssertJ, mssql-jdbc, plugin
+        The Spring Boot parent is used ONLY for version management (JUnit, AssertJ, the PostgreSQL driver, plugin
         versions), as in infrastructure-messaging/. The UI test has no Spring dependencies and no main code:
         everything lives in the test tree (src/test/java).
     -->
@@ -32,7 +32,7 @@
         <!-- Not in the Spring Boot BOM. -->
         <playwright.version>1.65.1</playwright.version>
         <!--
-            The e2e scenario needs the whole stack (WebApp, APIs, RabbitMQ, SQL Server), so a plain
+            The e2e scenario needs the whole stack (WebApp, APIs, RabbitMQ, PostgreSQL), so a plain
             "mvn test" excludes it and only runs the offline guard tests. The e2e profile below clears
             this exclusion as soon as -Dgroups=... is passed.
         -->
@@ -48,8 +48,8 @@
         </dependency>
         <dependency>
             <!-- DatabaseCleaner (JDBC). -->
-            <groupId>com.microsoft.sqlserver</groupId>
-            <artifactId>mssql-jdbc</artifactId>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

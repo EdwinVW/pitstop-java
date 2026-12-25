@@ -2,9 +2,9 @@
 pitstop:
   connection-strings:
     event-store:
-      url: jdbc:sqlserver://sqlserver:1433;databaseName=WorkshopManagementEventStore;encrypt=true;trustServerCertificate=true
+      url: jdbc:postgresql://postgres:5432/WorkshopManagementEventStore
     workshop-management:
-      url: jdbc:sqlserver://sqlserver:1433;databaseName=WorkshopManagement;encrypt=true;trustServerCertificate=true
+      url: jdbc:postgresql://postgres:5432/WorkshopManagement
   rabbitmq-publisher:
     host: rabbitmq
 

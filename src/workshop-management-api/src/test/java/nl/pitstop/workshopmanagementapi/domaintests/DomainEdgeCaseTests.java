@@ -12,6 +12,7 @@ import java.util.UUID;
 import nl.pitstop.workshopmanagementapi.commands.FinishMaintenanceJob;
 import nl.pitstop.workshopmanagementapi.commands.PlanMaintenanceJob;
 import nl.pitstop.workshopmanagementapi.domain.entities.WorkshopPlanning;
+import nl.pitstop.workshopmanagementapi.domain.exceptions.BusinessRuleViolationException;
 import nl.pitstop.workshopmanagementapi.domain.exceptions.InvalidValueException;
 import nl.pitstop.workshopmanagementapi.domain.exceptions.MaintenanceJobNotFoundException;
 import nl.pitstop.workshopmanagementapi.domain.valueobjects.LicenseNumber;
@@ -28,14 +29,14 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Edge cases of the domain that are easy to break: regex semantics, the job-not-found message, event-sourcing
- * versions, and the case-sensitive vehicle rule.
+ * versions, and the license-number normalization.
  */
 class DomainEdgeCaseTests {
 
     @Test
     void licenseNumber_ValidFormats_Are_Accepted_Case_Insensitive() {
         assertThat(LicenseNumber.create("AB-123-C").value()).isEqualTo("AB-123-C");
-        assertThat(LicenseNumber.create("ab-123-c").value()).isEqualTo("ab-123-c"); // case is kept
+        assertThat(LicenseNumber.create("ab-123-c").value()).isEqualTo("AB-123-C"); // normalized to upper case
         assertThat(LicenseNumber.create("1-ABC-23").value()).isEqualTo("1-ABC-23");
         assertThat(LicenseNumber.create("123-456-789").value()).isEqualTo("123-456-789");
     }
@@ -129,20 +130,44 @@ class DomainEdgeCaseTests {
     }
 
     @Test
-    void same_Vehicle_Rule_Compares_License_Numbers_Case_Sensitive() {
+    void licenseNumber_Other_Case_Is_The_Same_Value() {
+        assertThat(LicenseNumber.create("ab-12-cd")).isEqualTo(LicenseNumber.create("AB-12-CD"));
+    }
+
+    @Test
+    void same_Vehicle_Rule_Treats_License_Numbers_Case_Insensitive() {
         WorkshopPlanning sut = WorkshopPlanning.create(LocalDate.now());
         PlanMaintenanceJob command = new PlanMaintenanceJobCommandBuilder().build();
+        PlanMaintenanceJob sameVehicleOtherCase = withLowercaseLicenseNumber(command);
+
+        sut.planMaintenanceJob(command);
+
+        // Both license numbers are normalized to upper case, so this is the same vehicle in the same time slot.
+        assertThatThrownBy(() -> sut.planMaintenanceJob(sameVehicleOtherCase))
+                .isInstanceOf(BusinessRuleViolationException.class);
+        assertThat(sut.getJobs()).hasSize(1);
+    }
+
+    @Test
+    void plan_MaintenanceJob_With_Lowercase_License_Number_Stores_And_Publishes_Upper_Case() {
+        WorkshopPlanning sut = WorkshopPlanning.create(LocalDate.now());
+        PlanMaintenanceJob command = withLowercaseLicenseNumber(new PlanMaintenanceJobCommandBuilder().build());
+        String expected = command.vehicleInfo().licenseNumber().toUpperCase(Locale.ROOT);
+
+        sut.planMaintenanceJob(command);
+
+        MaintenanceJobPlanned planned = (MaintenanceJobPlanned) sut.getEvents().getLast();
+        assertThat(planned.vehicleInfo().licenseNumber()).isEqualTo(expected);
+        assertThat(sut.getJobs().getFirst().getVehicle().getId().value()).isEqualTo(expected);
+    }
+
+    /** The same command, with a new message id and job id, and the license number in lowercase. */
+    private static PlanMaintenanceJob withLowercaseLicenseNumber(PlanMaintenanceJob command) {
         VehicleInfo vehicle = command.vehicleInfo();
-        PlanMaintenanceJob sameVehicleOtherCase = new PlanMaintenanceJob(UUID.randomUUID(), UUID.randomUUID(),
+        return new PlanMaintenanceJob(UUID.randomUUID(), UUID.randomUUID(),
                 command.startTime(), command.endTime(), command.customerInfo(),
                 new VehicleInfo(vehicle.licenseNumber().toLowerCase(Locale.ROOT), vehicle.brand(), vehicle.type()),
                 command.description());
-
-        sut.planMaintenanceJob(command);
-        // The license numbers are compared as strings (ordinal), so another case counts as another vehicle.
-        sut.planMaintenanceJob(sameVehicleOtherCase);
-
-        assertThat(sut.getJobs()).hasSize(2);
     }
 
     @Test

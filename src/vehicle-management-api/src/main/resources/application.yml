@@ -7,7 +7,7 @@ spring:
     default: dev
   datasource:
     # The URL (host, port, database) is set per profile. Demo secret inline on purpose.
-    username: sa
+    username: postgres
     password: 8jkGh47hnDw89H@q8LN2
   jpa:
     # No lazy associations, so no need to keep the session open during view rendering
@@ -17,12 +17,9 @@ spring:
       # The schema is owned by Flyway (db/migration); Hibernate only checks the mapping against it.
       ddl-auto: validate
       naming:
-        # Keep the explicit PascalCase @Table/@Column names (Boot's default would make them snake_case).
+        # Use the explicit PascalCase @Table/@Column names as-is (Boot's default would make them snake_case).
+        # Hibernate doesn't quote them, so PostgreSQL folds them to the lowercase names of the schema.
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
-    properties:
-      hibernate:
-        # The schema (Flyway migration) uses nvarchar for strings; map String to nvarchar accordingly.
-        use_nationalized_character_data: true
 
 server:
   port: 5000

@@ -102,7 +102,7 @@ A new vehicle was registered for a customer.
 |---|---|---|
 | `messageId` | UUID | |
 | `messageType` | String | `"VehicleRegistered"` |
-| `licenseNumber` | String | Format `^((\d{1,3}\|[a-z]{1,3})-){2}(\d{1,3}\|[a-z]{1,3})$` (case-insensitive), e.g. `AB-123-C` |
+| `licenseNumber` | String | Format `^((\d{1,3}\|[a-z]{1,3})-){2}(\d{1,3}\|[a-z]{1,3})$` (case-insensitive), e.g. `AB-123-C`. Always upper case: the VehicleManagementAPI normalizes it before storing and publishing. |
 | `brand` | String | |
 | `type` | String | |
 | `ownerId` | String | The `customerId` of the owner |
@@ -141,7 +141,7 @@ A maintenance job was planned.
 | `customerInfo.name` | String | |
 | `customerInfo.telephoneNumber` | String | |
 | `vehicleInfo` | object | All consumers |
-| `vehicleInfo.licenseNumber` | String | |
+| `vehicleInfo.licenseNumber` | String | Always upper case: the WorkshopManagementAPI normalizes it (`LicenseNumber` value object). |
 | `vehicleInfo.brand` | String | |
 | `vehicleInfo.type` | String | |
 | `description` | String | |

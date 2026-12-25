@@ -17,21 +17,21 @@ class ConnectionStringsTest {
     void bind_YamlNamesAndEnvironmentVariables_BindBothConnections() {
         // Environment variables override both connections. Spring only applies the env-var naming rules to the property source named "systemEnvironment".
         MockEnvironment environment = new MockEnvironment()
-                .withProperty("pitstop.connection-strings.event-store.url", "jdbc:sqlserver://localhost;databaseName=WorkshopManagementEventStore")
-                .withProperty("pitstop.connection-strings.event-store.username", "sa")
+                .withProperty("pitstop.connection-strings.event-store.url", "jdbc:postgresql://localhost:5433/WorkshopManagementEventStore")
+                .withProperty("pitstop.connection-strings.event-store.username", "postgres")
                 .withProperty("pitstop.connection-strings.event-store.password", "secret")
-                .withProperty("pitstop.connection-strings.workshop-management.url", "jdbc:sqlserver://localhost;databaseName=WorkshopManagement");
+                .withProperty("pitstop.connection-strings.workshop-management.url", "jdbc:postgresql://localhost:5433/WorkshopManagement");
         environment.getPropertySources().addFirst(new SystemEnvironmentPropertySource(
                 StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
                 Map.of("PITSTOP_CONNECTIONSTRINGS_WORKSHOPMANAGEMENT_URL",
-                        "jdbc:sqlserver://sqlserver;databaseName=WorkshopManagement")));
+                        "jdbc:postgresql://postgres:5432/WorkshopManagement")));
 
         ConnectionStrings connectionStrings = Binder.get(environment)
                 .bind("pitstop.connection-strings", ConnectionStrings.class).get();
 
         assertThat(connectionStrings.eventStore()).isEqualTo(new ConnectionStrings.Connection(
-                "jdbc:sqlserver://localhost;databaseName=WorkshopManagementEventStore", "sa", "secret"));
+                "jdbc:postgresql://localhost:5433/WorkshopManagementEventStore", "postgres", "secret"));
         assertThat(connectionStrings.workshopManagement().url())
-                .isEqualTo("jdbc:sqlserver://sqlserver;databaseName=WorkshopManagement");
+                .isEqualTo("jdbc:postgresql://postgres:5432/WorkshopManagement");
     }
 }

@@ -43,10 +43,10 @@ pitstop:
   # (and _USERNAME / _PASSWORD).
   connection-strings:
     event-store:
-      username: sa
+      username: postgres
       password: 8jkGh47hnDw89H@q8LN2
     workshop-management:
-      username: sa
+      username: postgres
       password: 8jkGh47hnDw89H@q8LN2
   rabbitmq-publisher:
     # host is set per profile; port (5672) and virtual-host (/) use the library defaults.

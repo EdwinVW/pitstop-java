@@ -1,5 +1,6 @@
 package nl.pitstop.invoiceservice.repositories;
 
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -13,21 +14,24 @@ import nl.pitstop.invoiceservice.model.MaintenanceJob;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * SQL Server implementation of the {@link InvoiceRepository}, on {@link JdbcClient} (plain SQL).
+ * PostgreSQL implementation of the {@link InvoiceRepository}, on {@link JdbcClient} (plain SQL).
  *
  * <p>The constructor creates the database {@code Invoicing} and its tables when they do not
- * exist yet, retrying 10 times with 10 seconds in between while SQL Server is starting. The SQL statements
+ * exist yet, retrying 10 times with 10 seconds in between while PostgreSQL is starting. The SQL statements
  * use named {@code :Name} parameters.
+ *
+ * <p>Table and column names are unquoted, so PostgreSQL folds them to lowercase ({@code maintenancejob},
+ * {@code invoicesent}); never quote them. {@code JdbcClient} still maps the lowercase columns of
+ * {@code select *} to the camelCase record components (it matches names case-insensitively).
  *
  * <p>A Spring singleton, initialized once at startup. The class holds no per-message state, so the singleton is
  * thread-safe.
  */
-public class SqlServerInvoiceRepository implements InvoiceRepository {
+public class PostgresInvoiceRepository implements InvoiceRepository {
 
-    private static final Logger log = LoggerFactory.getLogger(SqlServerInvoiceRepository.class);
+    private static final Logger log = LoggerFactory.getLogger(PostgresInvoiceRepository.class);
 
     private static final int DB_INIT_RETRIES = 10;
     private static final Duration DB_INIT_RETRY_DELAY = Duration.ofSeconds(10);
@@ -36,11 +40,12 @@ public class SqlServerInvoiceRepository implements InvoiceRepository {
 
     /**
      * @param dataSource the (pooled) DataSource for the {@code Invoicing} database
-     * @param url        the JDBC URL of that DataSource; used to derive the connection to {@code master}
-     * @param username   SQL Server user name
-     * @param password   SQL Server password
+     * @param url        the JDBC URL of that DataSource; used to derive the connection to the {@code postgres}
+     *                   maintenance database, which creates the {@code Invoicing} database
+     * @param username   PostgreSQL user name
+     * @param password   PostgreSQL password
      */
-    public SqlServerInvoiceRepository(DataSource dataSource, String url, String username, String password) {
+    public PostgresInvoiceRepository(DataSource dataSource, String url, String username, String password) {
         this.jdbcClient = JdbcClient.create(dataSource);
 
         // init db
@@ -65,7 +70,7 @@ public class SqlServerInvoiceRepository implements InvoiceRepository {
     public void registerMaintenanceJob(MaintenanceJob job) {
         String sql =
                 "insert into MaintenanceJob(JobId, LicenseNumber, CustomerId, Description, Finished, InvoiceSent) " +
-                "values(:JobId, :LicenseNumber, :CustomerId, :Description, 0, 0);";
+                "values(:JobId, :LicenseNumber, :CustomerId, :Description, false, false);";
         jdbcClient.sql(sql)
                 .param("JobId", job.jobId())
                 .param("LicenseNumber", job.licenseNumber())
@@ -95,7 +100,7 @@ public class SqlServerInvoiceRepository implements InvoiceRepository {
                 "update MaintenanceJob " +
                 "set StartTime = :StartTime, " +
                 "    EndTime = :EndTime, " +
-                "    Finished = 1 " +
+                "    Finished = true " +
                 "where JobId = :JobId";
         jdbcClient.sql(query)
                 .param("JobId", jobId)
@@ -106,11 +111,11 @@ public class SqlServerInvoiceRepository implements InvoiceRepository {
 
     @Override
     public List<MaintenanceJob> getMaintenanceJobsToBeInvoiced() {
-        // No "order by": the order (and so the order of the invoices) is up to SQL Server.
+        // No "order by": the order (and so the order of the invoices) is up to PostgreSQL.
         String query =
                 "select * from MaintenanceJob " +
-                "where Finished = 1 " +
-                "and InvoiceSent = 0";
+                "where Finished = true " +
+                "and InvoiceSent = false";
         return jdbcClient.sql(query)
                 .query(MaintenanceJob.class)
                 .list();
@@ -123,8 +128,8 @@ public class SqlServerInvoiceRepository implements InvoiceRepository {
         // by the time this runs; see InvoiceWorker.)
 
         // persist invoice
-        // Known issue: Amount is a decimal(5,2) column, so an amount of 1000 or more fails here
-        // with an arithmetic overflow (SQL Server error 8115).
+        // Known issue: Amount is a numeric(5,2) column, so an amount of 1000 or more fails here
+        // with a numeric field overflow (SQLState 22003).
         String sql =
                 "insert into Invoice(InvoiceId, InvoiceDate, CustomerId, Amount, Specification, JobIds) " +
                 "values(:InvoiceId, :InvoiceDate, :CustomerId, :Amount, :Specification, :JobIds);";
@@ -141,7 +146,7 @@ public class SqlServerInvoiceRepository implements InvoiceRepository {
         // One statement per job id, without a transaction.
         sql =
                 "update MaintenanceJob " +
-                "set InvoiceSent = 1 " +
+                "set InvoiceSent = true " +
                 "where JobId = :JobId ";
         // limit -1 keeps empty parts (they cannot occur: job ids are never empty).
         for (String jobId : invoice.jobIds().split("\\|", -1)) {
@@ -149,20 +154,12 @@ public class SqlServerInvoiceRepository implements InvoiceRepository {
         }
     }
 
-    private void initializeDb(String url, String username, String password) {
-        // The master connection is derived by replacing "Invoicing" with "master" in the URL.
-        // The database does not exist yet, so this first connection must go to master.
-        DataSource masterDataSource = new DriverManagerDataSource(url.replace("Invoicing", "master"),
-                username, password);
-
-        // create database
-        String createDatabaseSql =
-                "IF NOT EXISTS(SELECT * FROM master.sys.databases WHERE name='Invoicing') CREATE DATABASE Invoicing;";
-        JdbcClient.create(masterDataSource).sql(createDatabaseSql).update();
+    private void initializeDb(String url, String username, String password) throws SQLException {
+        // create database (on the postgres maintenance database; the Invoicing database may not exist yet)
+        PostgresDatabaseCreator.createIfNotExists(url, username, password);
 
         // create tables
-        String createTablesSql = "IF OBJECT_ID('Customer') IS NULL " +
-                "CREATE TABLE Customer (" +
+        String createTablesSql = "CREATE TABLE IF NOT EXISTS Customer (" +
                 "  CustomerId varchar(50) NOT NULL," +
                 "  Name varchar(50) NOT NULL," +
                 "  Address varchar(50)," +
@@ -170,24 +167,22 @@ public class SqlServerInvoiceRepository implements InvoiceRepository {
                 "  City varchar(50)," +
                 "  PRIMARY KEY(CustomerId));" +
 
-                "IF OBJECT_ID('MaintenanceJob') IS NULL " +
-                "CREATE TABLE MaintenanceJob (" +
+                "CREATE TABLE IF NOT EXISTS MaintenanceJob (" +
                 "  JobId varchar(50) NOT NULL," +
                 "  LicenseNumber varchar(50) NOT NULL," +
                 "  CustomerId varchar(50) NOT NULL," +
                 "  Description varchar(250) NOT NULL," +
-                "  StartTime datetime2 NULL," +
-                "  EndTime datetime2 NULL," +
-                "  Finished bit NOT NULL," +
-                "  InvoiceSent bit NOT NULL," +
+                "  StartTime timestamp NULL," +
+                "  EndTime timestamp NULL," +
+                "  Finished boolean NOT NULL," +
+                "  InvoiceSent boolean NOT NULL," +
                 "  PRIMARY KEY(JobId));" +
 
-                "IF OBJECT_ID('Invoice') IS NULL " +
-                "CREATE TABLE Invoice (" +
+                "CREATE TABLE IF NOT EXISTS Invoice (" +
                 "  InvoiceId varchar(50) NOT NULL," +
-                "  InvoiceDate datetime2 NOT NULL," +
+                "  InvoiceDate timestamp NOT NULL," +
                 "  CustomerId varchar(50) NOT NULL," +
-                "  Amount decimal(5,2) NOT NULL," +
+                "  Amount numeric(5,2) NOT NULL," +
                 "  Specification text," +
                 "  JobIds varchar(250)," +
                 "  PRIMARY KEY(InvoiceId));";

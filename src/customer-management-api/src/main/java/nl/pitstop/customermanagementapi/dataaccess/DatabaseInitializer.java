@@ -4,8 +4,10 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,10 +22,11 @@ import org.springframework.stereotype.Component;
 /**
  * Creates and migrates the database at startup, with retry.
  *
- * <p>Flyway does not create a missing database. So before migrating, this strategy
- * connects to {@code master} (derived from {@code spring.datasource.url}) and creates the database when
- * it does not exist. Both steps run inside one retry (1 attempt + 10 retries, 10 seconds
- * apart), which also covers SQL Server still starting up.
+ * <p>Flyway does not create a missing database, and PostgreSQL has no {@code CREATE DATABASE IF NOT EXISTS}.
+ * So before migrating, this strategy connects to the {@code postgres} maintenance database (derived from
+ * {@code spring.datasource.url}), checks {@code pg_database} and creates the database when it does not exist.
+ * Both steps run inside one retry (1 attempt + 10 retries, 10 seconds apart), which also covers PostgreSQL
+ * still starting up.
  *
  * <p>Spring Boot runs this before the JPA {@code EntityManagerFactory} is created, so
  * {@code ddl-auto=validate} checks the entity mapping against the migrated schema.
@@ -36,9 +39,17 @@ public class DatabaseInitializer implements FlywayMigrationStrategy {
     private static final int INIT_RETRIES = 10;
     private static final Duration INIT_RETRY_DELAY = Duration.ofSeconds(10);
 
-    // The JDBC URL format: jdbc:sqlserver://<host>:<port>;databaseName=<db>;...
-    // (SQL Server driver property names are case-insensitive.)
-    private static final Pattern DATABASE_NAME = Pattern.compile("(?i)(;\\s*databaseName\\s*=\\s*)([^;]+)");
+    /** The database every PostgreSQL server has; used to create the service's own database. */
+    static final String MAINTENANCE_DATABASE = "postgres";
+
+    // The JDBC URL format: jdbc:postgresql://<host>[:<port>]/<database>[?<parameters>].
+    // Groups: 1 = everything up to the database, 2 = the database, 3 = the optional parameters.
+    private static final Pattern URL_FORMAT = Pattern.compile("^(jdbc:postgresql://[^/?]+/)([^/?]+)(\\?.*)?$");
+
+    // A CREATE DATABASE that fails because another instance created the same database between the
+    // pg_database check and the create: duplicate_database, or a unique violation on pg_database when both
+    // creates run at the same moment.
+    private static final Set<String> CONCURRENT_CREATE_SQL_STATES = Set.of("42P04", "23505");
 
     private final String url;
     private final String username;
@@ -62,43 +73,70 @@ public class DatabaseInitializer implements FlywayMigrationStrategy {
         });
     }
 
-    private void createDatabaseIfNotExists(String databaseName) throws Exception {
-        // A plain JDBC connection instead of the pooled DataSource: the pool points at the database
-        // that may not exist yet, and this one-off connection to master is closed right away.
-        try (Connection connection = DriverManager.getConnection(masterUrl(url), username, password)) {
+    private void createDatabaseIfNotExists(String databaseName) throws SQLException {
+        // A plain JDBC connection instead of the pooled DataSource: the pool points at the database that may
+        // not exist yet, and this one-off connection to the maintenance database is closed right away.
+        // It is in auto-commit mode, which CREATE DATABASE requires (it can't run inside a transaction).
+        try (Connection connection = DriverManager.getConnection(maintenanceUrl(url), username, password)) {
             if (databaseExists(connection, databaseName)) {
                 return;
             }
-            // CREATE DATABASE cannot take a parameter, so the name is quoted as an identifier.
             try (Statement statement = connection.createStatement()) {
-                statement.execute("CREATE DATABASE [" + databaseName.replace("]", "]]") + "]");
+                statement.execute("CREATE DATABASE " + quoteIdentifier(databaseName));
+                log.info("Created database {}", databaseName);
+            } catch (SQLException ex) {
+                if (!isConcurrentCreate(ex)) {
+                    throw ex;
+                }
+                log.info("Database {} was created by another instance", databaseName);
             }
-            log.info("Created database {}", databaseName);
         }
     }
 
-    private static boolean databaseExists(Connection connection, String databaseName) throws Exception {
-        try (PreparedStatement query = connection.prepareStatement("SELECT DB_ID(?)")) {
+    private static boolean databaseExists(Connection connection, String databaseName) throws SQLException {
+        try (PreparedStatement query = connection.prepareStatement("select 1 from pg_database where datname = ?")) {
             query.setString(1, databaseName);
             try (ResultSet result = query.executeQuery()) {
-                return result.next() && result.getObject(1) != null;
+                return result.next();
             }
         }
     }
 
-    /** The database name from a SQL Server JDBC URL ({@code ;databaseName=<db>}). */
+    /** The database name from a PostgreSQL JDBC URL ({@code jdbc:postgresql://host:port/<db>?...}). */
     static String databaseName(String jdbcUrl) {
-        Matcher matcher = DATABASE_NAME.matcher(jdbcUrl);
-        if (!matcher.find()) {
-            throw new IllegalStateException(
-                    "spring.datasource.url must contain ';databaseName=<name>', but is: " + jdbcUrl);
-        }
-        return matcher.group(2).trim();
+        return parse(jdbcUrl).group(2);
     }
 
-    /** The same JDBC URL, pointing at the {@code master} database. */
-    static String masterUrl(String jdbcUrl) {
-        databaseName(jdbcUrl); // validates the URL
-        return DATABASE_NAME.matcher(jdbcUrl).replaceFirst("$1master");
+    /** The same JDBC URL, incl. its parameters, pointing at the {@code postgres} maintenance database. */
+    static String maintenanceUrl(String jdbcUrl) {
+        Matcher matcher = parse(jdbcUrl);
+        String parameters = matcher.group(3) == null ? "" : matcher.group(3);
+        return matcher.group(1) + MAINTENANCE_DATABASE + parameters;
+    }
+
+    /**
+     * The database name as a quoted identifier. CREATE DATABASE can't take a parameter, so the name is quoted
+     * (embedded quotes doubled). Quoting also keeps its PascalCase: the JDBC URL refers to the database by its
+     * exact name, while an unquoted name would be folded to lowercase.
+     */
+    static String quoteIdentifier(String name) {
+        return "\"" + name.replace("\"", "\"\"") + "\"";
+    }
+
+    /** Whether a failed CREATE DATABASE means that another instance created the database first. */
+    static boolean isConcurrentCreate(SQLException ex) {
+        // The null check is needed: an exception can have no SQLState, and Set.of(...).contains(null) throws.
+        String sqlState = ex.getSQLState();
+        return sqlState != null && CONCURRENT_CREATE_SQL_STATES.contains(sqlState);
+    }
+
+    private static Matcher parse(String jdbcUrl) {
+        Matcher matcher = URL_FORMAT.matcher(jdbcUrl);
+        if (!matcher.matches()) {
+            throw new IllegalStateException(
+                    "spring.datasource.url must have the format 'jdbc:postgresql://<host>:<port>/<database>', but is: "
+                            + jdbcUrl);
+        }
+        return matcher;
     }
 }

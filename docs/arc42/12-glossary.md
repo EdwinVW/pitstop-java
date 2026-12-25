@@ -8,7 +8,7 @@
 | **CQRS** | Command Query Responsibility Segregation. A pattern that separates read and write models. In Pitstop, write operations go through the event-sourced aggregate; read operations use a separate read-model built by the event handler. |
 | **Domain Event** | A message representing something that happened in the domain (e.g., `CustomerRegistered`, `MaintenanceJobPlanned`). Events are published to RabbitMQ and consumed by interested services. |
 | **Event Sourcing** | A persistence pattern where state is stored as a sequence of immutable events rather than current-state snapshots. The `WorkshopPlanning` aggregate is rebuilt by replaying all its events. |
-| **Event Store** | The database that persists domain events. In Pitstop, this is the `WorkshopManagementEventStore` SQL Server database, used exclusively by the Workshop Management API. |
+| **Event Store** | The database that persists domain events. In Pitstop, this is the `WorkshopManagementEventStore` PostgreSQL database, used exclusively by the Workshop Management API. |
 | **Eventual Consistency** | A consistency model where, after a change, the system will become consistent over time (rather than immediately). Services in Pitstop react to events asynchronously, so there is a brief period where read-models may not reflect the latest state. |
 | **Fanout Exchange** | A RabbitMQ exchange type that broadcasts every message to all bound queues. Pitstop uses fanout exchanges so every subscribing service receives every event. |
 | **HTTP Interface client** | A Spring Framework feature that generates typed REST API clients from annotated (`@HttpExchange`) Java interfaces. Used by the WebApp to call backend services. |

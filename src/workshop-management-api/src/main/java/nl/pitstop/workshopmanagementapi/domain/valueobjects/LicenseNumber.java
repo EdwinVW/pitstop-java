@@ -1,5 +1,6 @@
 package nl.pitstop.workshopmanagementapi.domain.valueobjects;
 
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 import nl.pitstop.workshopmanagementapi.domain.core.ValueObject;
@@ -9,7 +10,11 @@ import nl.pitstop.workshopmanagementapi.domain.exceptions.InvalidValueException;
  * The license number of a vehicle, e.g. {@code AB-123-C}: three groups of 1-3 digits or 1-3 letters,
  * separated by dashes (case-insensitive).
  *
- * @param value the license number, as specified (the case is kept)
+ * <p>The format check is case-insensitive, so the value is normalized to upper case: {@code ab-12-cd} and
+ * {@code AB-12-CD} are the same license number (record equality), and the events, the read models downstream and
+ * the database lookups (PostgreSQL compares case-sensitively) all see one spelling.
+ *
+ * @param value the license number, normalized to upper case
  */
 public record LicenseNumber(String value) implements ValueObject {
 
@@ -31,6 +36,8 @@ public record LicenseNumber(String value) implements ValueObject {
             throw new InvalidValueException(
                     "The specified license-number '%s' is not in the correct format.".formatted(value));
         }
+        // Locale.ROOT: the same result on every machine (no locale-specific rules such as the Turkish dotless i).
+        value = value.toUpperCase(Locale.ROOT);
     }
 
     /**

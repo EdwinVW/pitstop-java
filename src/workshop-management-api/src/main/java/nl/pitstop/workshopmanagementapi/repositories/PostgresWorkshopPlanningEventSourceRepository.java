@@ -26,16 +26,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import tools.jackson.databind.ObjectWriter;
 
 /**
- * The event store of the workshop plannings, in SQL Server on {@link JdbcClient} (plain SQL).
+ * The event store of the workshop plannings, in PostgreSQL on {@link JdbcClient} (plain SQL).
  *
  * <p>Two tables: {@code WorkshopPlanning} (one row per aggregate with its current version) and
  * {@code WorkshopPlanningEvent} (one row per event: version, timestamp, message type and the event as indented JSON).
- * The SQL statements use named {@code :Name} parameters.
+ * The SQL statements use named {@code :Name} parameters. Names are unquoted PascalCase, which PostgreSQL folds to the
+ * lowercase names of the tables ({@code workshopplanning}, {@code currentversion}); never quote them.
  *
  * <p>Flow:
  * <ul>
@@ -48,16 +48,17 @@ import tools.jackson.databind.ObjectWriter;
  *       transaction management: the retry must cover only the open, never the work (a retried save would retry
  *       a {@link ConcurrencyException}).</li>
  *   <li>{@link #save} runs in one transaction with optimistic concurrency: the {@code WorkshopPlanning} row is
- *       inserted (new aggregate) or updated {@code where [CurrentVersion] = originalVersion}; 0 rows affected →
- *       rollback + {@link ConcurrencyException}.</li>
+ *       inserted (new aggregate) or updated {@code where CurrentVersion = originalVersion}; 0 rows affected →
+ *       rollback + {@link ConcurrencyException}. PostgreSQL aborts a transaction after any error, so every error
+ *       ends the transaction: the {@code finally} always rolls back when the commit wasn't reached.</li>
  * </ul>
  *
  * <p>A Spring singleton: the database initialization runs once, at startup. The class holds no per-request state, so the
  * singleton is thread-safe.
  */
-public class SqlServerWorkshopPlanningEventSourceRepository implements EventSourceRepository<WorkshopPlanning> {
+public class PostgresWorkshopPlanningEventSourceRepository implements EventSourceRepository<WorkshopPlanning> {
 
-    private static final Logger log = LoggerFactory.getLogger(SqlServerWorkshopPlanningEventSourceRepository.class);
+    private static final Logger log = LoggerFactory.getLogger(PostgresWorkshopPlanningEventSourceRepository.class);
 
     private static final int DB_INIT_RETRIES = 10;
     private static final Duration DB_INIT_RETRY_DELAY = Duration.ofSeconds(10);
@@ -66,7 +67,7 @@ public class SqlServerWorkshopPlanningEventSourceRepository implements EventSour
 
     /**
      * The event-type registry: {@code MessageType} column → event record. An explicit map instead of a
-     * reflection-based lookup by name: simpler and safe. It is complete: {@code SqlServerWorkshopPlanningEventSourceRepositoryTests} checks it
+     * reflection-based lookup by name: simpler and safe. It is complete: {@code PostgresWorkshopPlanningEventSourceRepositoryTests} checks it
      * against the permitted subclasses of the sealed {@link WorkshopPlanningEvent}.
      */
     static final Map<String, Class<? extends WorkshopPlanningEvent>> EVENT_TYPES = Map.of(
@@ -82,12 +83,13 @@ public class SqlServerWorkshopPlanningEventSourceRepository implements EventSour
 
     /**
      * @param dataSource the (pooled) DataSource for the {@code WorkshopManagementEventStore} database
-     * @param url        the JDBC URL of that DataSource; used to derive the connection to {@code master}
-     * @param username   SQL Server user name
-     * @param password   SQL Server password
+     * @param url        the JDBC URL of that DataSource; used to create the database (via the {@code postgres}
+     *                   maintenance database)
+     * @param username   PostgreSQL user name
+     * @param password   PostgreSQL password
      * @param clock      the clock for the {@code Timestamp} of the stored events
      */
-    public SqlServerWorkshopPlanningEventSourceRepository(DataSource dataSource, String url, String username,
+    public PostgresWorkshopPlanningEventSourceRepository(DataSource dataSource, String url, String username,
             String password, Clock clock) {
         this.dataSource = dataSource;
         this.clock = clock;
@@ -114,7 +116,7 @@ public class SqlServerWorkshopPlanningEventSourceRepository implements EventSour
 
             // get events
             List<AggregateEvent> aggregateEvents = db
-                    .sql("select * from WorkshopPlanningEvent where Id = :Id order by [Version];")
+                    .sql("select * from WorkshopPlanningEvent where Id = :Id order by Version;")
                     .param("Id", aggregateId)
                     .query(AggregateEvent.class)
                     .list();
@@ -147,16 +149,19 @@ public class SqlServerWorkshopPlanningEventSourceRepository implements EventSour
                     // update existing aggregate
                     affectedRows = db.sql("""
                                     update WorkshopPlanning
-                                      set [CurrentVersion] = :NewVersion
-                                      where [Id] = :Id
-                                      and [CurrentVersion] = :CurrentVersion;""")
+                                      set CurrentVersion = :NewVersion
+                                      where Id = :Id
+                                      and CurrentVersion = :CurrentVersion;""")
                             .param("Id", aggregateId)
                             .param("NewVersion", newVersion)
                             .param("CurrentVersion", originalVersion)
                             .update();
                 } else {
                     // insert new aggregate
-                    affectedRows = db.sql("insert WorkshopPlanning ([Id], [CurrentVersion]) values (:Id, :CurrentVersion)")
+                    // Known issue: when another request inserts the same new aggregate between the select above and
+                    // this insert, the insert fails with a unique violation (SQLState 23505) instead of a
+                    // ConcurrencyException, so the client gets a 500.
+                    affectedRows = db.sql("insert into WorkshopPlanning (Id, CurrentVersion) values (:Id, :CurrentVersion)")
                             .param("Id", aggregateId)
                             .param("CurrentVersion", newVersion)
                             .update();
@@ -172,8 +177,8 @@ public class SqlServerWorkshopPlanningEventSourceRepository implements EventSour
                 for (Event e : newEvents) {
                     eventVersion++;
                     db.sql("""
-                                    insert WorkshopPlanningEvent ([Id], [Version], [Timestamp], [MessageType], [EventData])
-                                      values (:Id, :NewVersion, :Timestamp, :MessageType,:EventData);""")
+                                    insert into WorkshopPlanningEvent (Id, Version, Timestamp, MessageType, EventData)
+                                      values (:Id, :NewVersion, :Timestamp, :MessageType, :EventData);""")
                             .param("Id", aggregateId)
                             .param("NewVersion", eventVersion)
                             .param("Timestamp", LocalDateTime.now(clock))
@@ -186,8 +191,9 @@ public class SqlServerWorkshopPlanningEventSourceRepository implements EventSour
                 conn.commit();
                 committed = true;
             } finally {
-                // Rolls back on a concurrency conflict and on any other error. The connection goes back to the
-                // pool in auto-commit mode.
+                // Rolls back on a concurrency conflict and on any other error. In PostgreSQL a failed statement
+                // aborts the whole transaction, so nothing may run on it after an error but this rollback. The
+                // connection goes back to the pool in auto-commit mode.
                 if (!committed) {
                     conn.rollback();
                 }
@@ -220,34 +226,27 @@ public class SqlServerWorkshopPlanningEventSourceRepository implements EventSour
         }
     }
 
-    private void initializeDatabase(String url, String username, String password) {
-        // init db
-        // The master connection is derived by replacing "WorkshopManagementEventStore" with "master" in the
-        // URL. The database may not exist yet, so this first connection must go to master.
-        DataSource masterDataSource = new DriverManagerDataSource(
-                url.replace("WorkshopManagementEventStore", "master"), username, password);
-
+    private void initializeDatabase(String url, String username, String password) throws SQLException {
         // create database
-        String createDatabaseSql = "IF NOT EXISTS(SELECT * FROM master.sys.databases WHERE name='WorkshopManagementEventStore') CREATE DATABASE WorkshopManagementEventStore;";
-        JdbcClient.create(masterDataSource).sql(createDatabaseSql).update();
+        // PostgreSQL has no CREATE DATABASE IF NOT EXISTS; the creator checks pg_database on the maintenance database.
+        PostgresDatabaseCreator.createIfNotExists(url, username, password);
 
-        // create tables (one batch)
-        String createTablesSql = """
-                if OBJECT_ID('WorkshopPlanning') IS NULL
-                CREATE TABLE WorkshopPlanning (
-                    [Id] varchar(50) NOT NULL,
-                    [CurrentVersion] int NOT NULL,
-                PRIMARY KEY([Id]));
-
-                if OBJECT_ID('WorkshopPlanningEvent') IS NULL
-                CREATE TABLE WorkshopPlanningEvent (
-                    [Id] varchar(50) NOT NULL REFERENCES WorkshopPlanning([Id]),
-                    [Version] int NOT NULL,
-                    [Timestamp] datetime2(7) NOT NULL,
-                    [MessageType] varchar(75) NOT NULL,
-                    [EventData] text,
-                PRIMARY KEY([Id], [Version]));""";
-        JdbcClient.create(dataSource).sql(createTablesSql).update();
+        // create tables (one statement per call, so no driver support for multi-statement strings is needed)
+        // Timestamp is a timestamp without time zone: the LocalDateTime of the instance's clock.
+        JdbcClient db = JdbcClient.create(dataSource);
+        db.sql("""
+                CREATE TABLE IF NOT EXISTS WorkshopPlanning (
+                    Id varchar(50) NOT NULL,
+                    CurrentVersion int NOT NULL,
+                PRIMARY KEY(Id))""").update();
+        db.sql("""
+                CREATE TABLE IF NOT EXISTS WorkshopPlanningEvent (
+                    Id varchar(50) NOT NULL REFERENCES WorkshopPlanning(Id),
+                    Version int NOT NULL,
+                    Timestamp timestamp NOT NULL,
+                    MessageType varchar(75) NOT NULL,
+                    EventData text,
+                PRIMARY KEY(Id, Version))""").update();
     }
 
     /** Serializes an event to indented JSON (the {@code EventData} column). */

@@ -1,7 +1,8 @@
 # Local development (mvn spring-boot:run): infrastructure from docker-compose on localhost.
 spring:
   datasource:
-    url: jdbc:sqlserver://localhost:1434;databaseName=CustomerManagement;encrypt=true;trustServerCertificate=true
+    # PostgreSQL's host port is 5433 (5432 inside the Compose network).
+    url: jdbc:postgresql://localhost:5433/CustomerManagement
 
 pitstop:
   rabbitmq-publisher:

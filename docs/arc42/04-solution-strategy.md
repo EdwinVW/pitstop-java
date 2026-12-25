@@ -7,7 +7,7 @@
 | **Microservices architecture** | Demonstrates decomposition, independent deployability, per-service data ownership, and eventual consistency. See [ADR-0001](../adr/0001-microservices-architecture.md). |
 | **Java 25 / Spring Boot 4** | A single stack (Java, Spring Boot, Maven) keeps the solution accessible to Java developers. See [ADR-0003](../adr/0003-java-as-implementation-platform.md). |
 | **RabbitMQ** | Push-based event notification with queue semantics; simpler than Kafka for the educational scope. See [ADR-0004](../adr/0004-rabbitmq-as-message-broker.md). |
-| **SQL Server** | Single database platform avoids polyglot-persistence complexity. See [ADR-0007](../adr/0007-sql-server-as-single-database-platform.md). |
+| **PostgreSQL** | Single database platform avoids polyglot-persistence complexity, and runs natively on arm64 and x64. See [ADR-0007](../adr/0007-postgresql-as-single-database-platform.md). |
 | **Docker** | Containerisation is the standard deployment model; Docker Compose runs the whole solution locally. |
 
 ## 4.2 Architectural Patterns & Approaches

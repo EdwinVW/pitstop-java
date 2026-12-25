@@ -1,8 +1,8 @@
 # Local development (default profile): infrastructure from docker-compose.yml on localhost.
 spring:
   datasource:
-    # SQL Server's host port is 1434 (1433 inside the Compose network).
-    url: jdbc:sqlserver://localhost:1434;databaseName=Notification;encrypt=true;trustServerCertificate=true
+    # PostgreSQL's host port is 5433 (5432 inside the Compose network).
+    url: jdbc:postgresql://localhost:5433/Notification
 
 pitstop:
   rabbitmq-handler:

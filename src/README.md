@@ -2,7 +2,7 @@
 
 Pitstop is a microservices demo for a fictitious garage: customers bring in their cars, the workshop plans and finishes maintenance jobs, and the customers get reminders and invoices by e-mail. It shows DDD, CQRS, event sourcing, event-driven communication and eventual consistency in a setting that is small enough to read in an afternoon (a long one).
 
-It is built with Java 25 LTS, Spring Boot 4 and Maven (one `pom.xml` per service), on RabbitMQ, SQL Server, MailDev and Seq, and runs locally with Docker Compose.
+It is built with Java 25 LTS, Spring Boot 4 and Maven (one `pom.xml` per service), on RabbitMQ, PostgreSQL, MailDev and Seq, and runs locally with Docker Compose.
 
 - **Architecture**: see the [arc42 documentation](../docs/arc42/arc42.md) and the [ADRs](../docs/adr/); the code conventions are in [docs/conventions.md](../docs/conventions.md).
 - **Message contract**: the services exchange camelCase JSON messages over a single RabbitMQ fanout exchange, documented in the [message catalog](contracts/message-catalog.md).
@@ -69,14 +69,13 @@ All scripts can be started from any directory; they work relative to this folder
 
 | Script | What it does |
 |---|---|
-| `scripts/start-infra.sh` | Starts RabbitMQ, SQL Server, MailDev and Seq, and waits until they are up. Use this when you run services from your IDE |
+| `scripts/start-infra.sh` | Starts RabbitMQ, PostgreSQL, MailDev and Seq, and waits until they are up. Use this when you run services from your IDE |
 | `scripts/install-messaging-lib.sh` | Builds, tests and installs the messaging library into your local `~/.m2` (needed for local service builds) |
 | `scripts/rebuild-all-docker-images.sh [--no-cache]` | Builds the base images `pitstop-java-sdk-base:1.0` and `pitstop-java-runtime-base:1.0`, then all service images |
 | `scripts/start-solution.sh` | Starts everything in the background and follows the logs (Ctrl+C stops following, not the containers) |
 | `scripts/start-solution-with-local-apis.sh` | Starts everything in the foreground, with the APIs exposed on ports 5000/5100/5200 |
 | `scripts/stop-and-remove-all-containers.sh` | Stops and removes the containers of this stack (only this stack) |
 | `scripts/remove-unused-images.sh` | Removes dangling images left behind by rebuilds |
-| `scripts/clear-databases.sql` | Empties all Pitstop tables (the header shows how to run it with `sqlcmd`) |
 
 A typical first run:
 
@@ -94,14 +93,14 @@ Then open the WebApp at http://localhost:7005.
 | RabbitMQ management UI | http://localhost:15672 (AMQP on `localhost:5672`) | `rabbitmquser` / see `rabbitmq/rabbitmq.conf` |
 | Seq (logs) | http://localhost:5341 | none |
 | MailDev (sent mail) | http://localhost:4000 (SMTP on `localhost:25`) | none |
-| SQL Server | `localhost,1434` (JDBC: `jdbc:sqlserver://localhost:1434;encrypt=true;trustServerCertificate=true`) | `sa` / see `docker-compose.yml` |
+| PostgreSQL | `localhost:5433` (JDBC: `jdbc:postgresql://localhost:5433/<database>`); look at the data with `docker exec -it postgres psql -U postgres -d <database>` | `postgres` / see `docker-compose.yml` |
 
 > [!NOTE]
-> The demo credentials (SQL Server SA password, RabbitMQ user) are inline in the configuration and compose files, on purpose. That is fine for a local demo and wrong for anything else. Moving them out (e.g. to an `.env` file or a secret store) is still to do.
+> The demo credentials (PostgreSQL password, RabbitMQ user) are inline in the configuration and compose files, on purpose. That is fine for a local demo and wrong for anything else. Moving them out (e.g. to an `.env` file or a secret store) is still to do.
 
 ### Running the UI test
 
-The UI test (`ui-test/`) drives the WebApp in a browser, so it needs the whole stack running (`scripts/start-solution.sh`). Before each run it empties all Pitstop tables (as `scripts/clear-databases.sql` does), so **don't run it against data you want to keep**.
+The UI test (`ui-test/`) drives the WebApp in a browser, so it needs the whole stack running (`scripts/start-solution.sh`). Before each run it empties all tables in the Pitstop databases that exist (`ui-test/src/test/java/nl/pitstop/uitest/DatabaseCleaner.java`), so **don't run it against data you want to keep**.
 
 ```bash
 cd ui-test
@@ -109,7 +108,7 @@ mvn exec:java@install-browsers   # once (and after a Playwright upgrade): instal
 mvn test -Dgroups=e2e            # the scenario; a plain "mvn test" runs only the offline guard tests
 ```
 
-It runs headless by default. To watch it, or to use an installed browser (e.g. Microsoft Edge), add `-Dpitstop.uitest.headless=false -Dpitstop.uitest.browser-channel=msedge`. The start URL and the SQL connection can be overridden too (see `ui-test/src/test/java/nl/pitstop/uitest/TestConstants.java`).
+It runs headless by default. To watch it, or to use an installed browser (e.g. Microsoft Edge), add `-Dpitstop.uitest.headless=false -Dpitstop.uitest.browser-channel=msedge`. The start URL and the PostgreSQL connection (default `jdbc:postgresql://localhost:5433/postgres`, user `postgres`) can be overridden too (see `ui-test/src/test/java/nl/pitstop/uitest/TestConstants.java`).
 
 ## Verifying a single service without its peers
 

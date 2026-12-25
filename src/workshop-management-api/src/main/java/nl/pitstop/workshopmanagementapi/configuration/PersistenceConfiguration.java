@@ -7,8 +7,8 @@ import javax.sql.DataSource;
 import com.zaxxer.hikari.HikariDataSource;
 import nl.pitstop.workshopmanagementapi.domain.entities.WorkshopPlanning;
 import nl.pitstop.workshopmanagementapi.repositories.EventSourceRepository;
-import nl.pitstop.workshopmanagementapi.repositories.SqlServerRefDataRepository;
-import nl.pitstop.workshopmanagementapi.repositories.SqlServerWorkshopPlanningEventSourceRepository;
+import nl.pitstop.workshopmanagementapi.repositories.PostgresRefDataRepository;
+import nl.pitstop.workshopmanagementapi.repositories.PostgresWorkshopPlanningEventSourceRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -44,24 +44,24 @@ public class PersistenceConfiguration {
     /**
      * The event store. A singleton: the database initialization runs once, at startup; if it
      * finally fails, the bean creation fails and the service exits. The URL and credentials are passed too,
-     * because the repository derives the master connection from them.
+     * because the repository creates the database through the {@code postgres} maintenance database.
      */
     @Bean
     EventSourceRepository<WorkshopPlanning> workshopPlanningRepository(
             @Qualifier("eventStoreDataSource") DataSource eventStoreDataSource, ConnectionStrings connectionStrings,
             Clock clock) {
         ConnectionStrings.Connection eventStore = connectionStrings.eventStore();
-        return new SqlServerWorkshopPlanningEventSourceRepository(eventStoreDataSource, eventStore.url(),
+        return new PostgresWorkshopPlanningEventSourceRepository(eventStoreDataSource, eventStore.url(),
                 eventStore.username(), eventStore.password(), clock);
     }
 
     /**
-     * The reference data: one {@code SqlServerRefDataRepository} singleton that serves both interfaces.
+     * The reference data: one {@code PostgresRefDataRepository} singleton that serves both interfaces.
      */
     @Bean
-    SqlServerRefDataRepository refDataRepository(
+    PostgresRefDataRepository refDataRepository(
             @Qualifier("workshopManagementDataSource") DataSource workshopManagementDataSource) {
-        return new SqlServerRefDataRepository(workshopManagementDataSource);
+        return new PostgresRefDataRepository(workshopManagementDataSource);
     }
 
     private static HikariDataSource createDataSource(String poolName, ConnectionStrings.Connection connection) {

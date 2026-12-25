@@ -25,7 +25,7 @@ Pitstop is used by employees of the fictitious "PitStop" garage. There are no ex
 | **HTTP/REST** | Browser → WebApp | User interaction via the Spring MVC + Thymeleaf frontend. |
 | **HTTP/REST** | WebApp → APIs | Typed HTTP clients (Spring HTTP Interface clients on `RestClient`) call Customer, Vehicle, and Workshop Management APIs. No API gateway (see [ADR-0006](../adr/0006-no-api-gateway.md)). |
 | **AMQP** | APIs → RabbitMQ → Services | Domain events are published to the RabbitMQ fanout exchange `Pitstop` and consumed by subscribing services (JSON in camelCase, see [ADR-0010](../adr/0010-message-wire-format.md)). |
-| **TCP (TDS)** | APIs / Services → SQL Server | Each service uses its own logical database on a shared SQL Server instance (Microsoft JDBC driver `mssql-jdbc`). |
+| **TCP (PostgreSQL wire protocol)** | APIs / Services → PostgreSQL | Each service uses its own database on a shared PostgreSQL server (PostgreSQL JDBC driver `org.postgresql:postgresql`). |
 | **SMTP** | Notification/Invoice Service → MailDev | Emails are sent via SMTP to the MailDev test server. |
 | **HTTP (OTLP)** | All services → Seq | Structured log events are sent to the Seq log server via OTLP/HTTP (Logback + OpenTelemetry appender, see [ADR-0008](../adr/0008-seq-for-centralized-logging.md)). |
 

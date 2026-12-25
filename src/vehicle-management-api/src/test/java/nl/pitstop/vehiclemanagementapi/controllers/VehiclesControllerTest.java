@@ -91,6 +91,17 @@ class VehiclesControllerTest {
     }
 
     @Test
+    void getByLicenseNumber_LowercaseLicenseNumber_LooksUpUpperCaseAndReturns200() throws Exception {
+        when(vehicleRepository.findByLicenseNumber(LICENSE_NUMBER)).thenReturn(Optional.of(golf()));
+
+        mockMvc.perform(get("/api/vehicles/{licenseNumber}", "ab-123-c"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.licenseNumber").value(LICENSE_NUMBER));
+
+        verify(vehicleRepository).findByLicenseNumber(LICENSE_NUMBER);
+    }
+
+    @Test
     void getByLicenseNumber_UnknownVehicle_Returns404() throws Exception {
         when(vehicleRepository.findByLicenseNumber(anyString())).thenReturn(Optional.empty());
 
@@ -122,12 +133,36 @@ class VehiclesControllerTest {
     }
 
     @Test
-    void register_LowercaseLicenseNumber_Returns201() throws Exception {
+    void register_LowercaseLicenseNumber_StoresPublishesAndReturnsUpperCase() throws Exception {
         mockMvc.perform(post("/api/vehicles").contentType(MediaType.APPLICATION_JSON)
                         .content(REGISTER_VEHICLE_JSON.replace(LICENSE_NUMBER, "ab-123-c")))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "http://localhost/api/vehicles/ab-123-c"))
-                .andExpect(jsonPath("$.licenseNumber").value("ab-123-c"));
+                .andExpect(header().string("Location", "http://localhost/api/vehicles/" + LICENSE_NUMBER))
+                .andExpect(jsonPath("$.licenseNumber").value(LICENSE_NUMBER));
+
+        ArgumentCaptor<Vehicle> stored = ArgumentCaptor.forClass(Vehicle.class);
+        verify(vehicleRepository).saveAndFlush(stored.capture());
+        assertThat(stored.getValue().getLicenseNumber()).isEqualTo(LICENSE_NUMBER);
+
+        ArgumentCaptor<VehicleRegistered> published = ArgumentCaptor.forClass(VehicleRegistered.class);
+        verify(messagePublisher).publishMessage(eq("VehicleRegistered"), published.capture(), eq(""));
+        assertThat(published.getValue().licenseNumber()).isEqualTo(LICENSE_NUMBER);
+    }
+
+    @Test
+    void register_InvalidLowercaseLicenseNumber_Returns400WithTheValueAsSent() throws Exception {
+        mockMvc.perform(post("/api/vehicles").contentType(MediaType.APPLICATION_JSON)
+                        .content(REGISTER_VEHICLE_JSON.replace(LICENSE_NUMBER, "ab-1234-c")))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("The specified license-number 'ab-1234-c' was not in the correct format."));
+
+        verifyNothingSavedOrPublished();
+    }
+
+    @Test
+    void normalizeLicenseNumber_UpperCasesLettersOnly() {
+        assertThat(VehiclesController.normalizeLicenseNumber("ab-1-xi")).isEqualTo("AB-1-XI");
+        assertThat(VehiclesController.normalizeLicenseNumber("12-ab-3")).isEqualTo("12-AB-3");
     }
 
     @Test

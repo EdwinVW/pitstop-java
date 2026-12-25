@@ -10,53 +10,55 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.BadSqlGrammarException;
 
 /**
- * Tests for the "database not found" mapping of {@link SqlServerRefDataRepository}, with the exception shapes the
+ * Tests for the "database not found" mapping of {@link PostgresRefDataRepository}, with the exception shapes the
  * JDBC driver, Spring and Hikari produce.
  */
-class SqlServerRefDataRepositoryTests {
+class PostgresRefDataRepositoryTests {
 
     private static final String DATABASE_NOT_FOUND_MESSAGE =
             "WorkshopManagement database not found. This database is automatically created by the WorkshopManagementEventHandler. Run this service first.";
 
     @Test
-    void handleSqlException_Error4060_In_A_Spring_DataAccessException_Becomes_DatabaseNotCreatedException() {
+    void handleSqlException_SqlState3D000_In_A_Spring_DataAccessException_Becomes_DatabaseNotCreatedException() {
         RuntimeException ex = new DataAccessResourceFailureException("Failed to obtain JDBC Connection",
-                sqlServerError(4060));
+                postgresError("3D000"));
 
-        RuntimeException result = SqlServerRefDataRepository.handleSqlException(ex);
+        RuntimeException result = PostgresRefDataRepository.handleSqlException(ex);
 
         assertThat(result).isInstanceOf(DatabaseNotCreatedException.class).hasMessage(DATABASE_NOT_FOUND_MESSAGE)
                 .hasCause(ex);
     }
 
     @Test
-    void handleSqlException_Error4060_As_Next_Exception_Of_A_Pool_Timeout_Becomes_DatabaseNotCreatedException() {
+    void handleSqlException_SqlState3D000_As_Next_Exception_Of_A_Pool_Timeout_Becomes_DatabaseNotCreatedException() {
         // Hikari: "Connection is not available, request timed out", with the driver's error as next exception.
+        // The timeout itself has no SQLState here, which must not break the search.
         SQLTransientConnectionException timeout = new SQLTransientConnectionException("request timed out");
-        timeout.setNextException(sqlServerError(4060));
+        timeout.setNextException(postgresError("3D000"));
         RuntimeException ex = new DataAccessResourceFailureException("Failed to obtain JDBC Connection", timeout);
 
-        RuntimeException result = SqlServerRefDataRepository.handleSqlException(ex);
+        RuntimeException result = PostgresRefDataRepository.handleSqlException(ex);
 
         assertThat(result).isInstanceOf(DatabaseNotCreatedException.class).hasMessage(DATABASE_NOT_FOUND_MESSAGE);
     }
 
     @Test
-    void handleSqlException_Error4060_As_Cause_Of_A_Non_Spring_Exception_Becomes_DatabaseNotCreatedException() {
+    void handleSqlException_SqlState3D000_As_Cause_Of_A_Non_Spring_Exception_Becomes_DatabaseNotCreatedException() {
         // Hikari's PoolInitializationException (first connection of the pool) is a plain RuntimeException.
-        RuntimeException ex = new RuntimeException("Failed to initialize pool", sqlServerError(4060));
+        RuntimeException ex = new RuntimeException("Failed to initialize pool", postgresError("3D000"));
 
-        assertThat(SqlServerRefDataRepository.handleSqlException(ex)).isInstanceOf(DatabaseNotCreatedException.class);
+        assertThat(PostgresRefDataRepository.handleSqlException(ex)).isInstanceOf(DatabaseNotCreatedException.class);
     }
 
     @Test
     void handleSqlException_Other_Error_Returns_The_Original_Exception() {
-        RuntimeException ex = new BadSqlGrammarException("query", "select * from Customer", sqlServerError(208));
+        // 42P01 = undefined_table
+        RuntimeException ex = new BadSqlGrammarException("query", "select * from Customer", postgresError("42P01"));
 
-        assertThat(SqlServerRefDataRepository.handleSqlException(ex)).isSameAs(ex);
+        assertThat(PostgresRefDataRepository.handleSqlException(ex)).isSameAs(ex);
     }
 
-    private static SQLException sqlServerError(int errorCode) {
-        return new SQLException("SQL Server error " + errorCode, "S0001", errorCode);
+    private static SQLException postgresError(String sqlState) {
+        return new SQLException("PostgreSQL error " + sqlState, sqlState);
     }
 }

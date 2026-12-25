@@ -2,7 +2,7 @@
 # and Playwright UI tests. Service-specific ignores (e.g. the WebApp's Vite output) live in the
 # service's own .gitignore.
 
-# Container data (bind-mounted volumes of RabbitMQ, SQL Server, ...)
+# Container data (bind-mounted volumes of RabbitMQ, PostgreSQL, ...)
 .containerdata/
 
 # Maven

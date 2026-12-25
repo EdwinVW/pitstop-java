@@ -2,7 +2,7 @@
 
 **About this document:** This is the architecture documentation for Pitstop, a fictitious Garage Management System. It follows the [Arc42](https://arc42.org/) template for architecture documentation.
 
-Pitstop is built with Java 25, Spring Boot 4 and Maven, and runs locally with Docker Compose on RabbitMQ, SQL Server, MailDev and Seq.
+Pitstop is built with Java 25, Spring Boot 4 and Maven, and runs locally with Docker Compose on RabbitMQ, PostgreSQL, MailDev and Seq.
 
 > **About the diagrams:** the rendered PNG files in [img/](img/) are generated from the PlantUML sources in [diagrams/](diagrams/). The PlantUML source is leading; regenerate the images after changing a source.
 
