@@ -2,8 +2,8 @@
 This repo contains a sample application based on a Garage Management System for Pitstop - a fictitious garage / car repair shop. 
 
 > This is the Java version of the Pitstop Garage Management System. It was ported from the .NET implementation that can be found [here](https://github.com/edwinvw/pitstop).  
->
-> All the functional information in the [Pitstop Wiki](https://github.com/edwinvw/pitstop/wiki) applies to the Java version as well (it was a direct port).
+
+> All the **functional** information in the [Pitstop Wiki](https://github.com/edwinvw/pitstop/wiki) applies to the Java version as well. Technically there are some differences in the implementation details, but the core functionality is the same.
 
 The primary goal of this sample is to demonstrate several software-architecture concepts like:  
 * Microservices  
